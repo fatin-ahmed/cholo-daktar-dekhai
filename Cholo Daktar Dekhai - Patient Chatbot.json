@@ -1,0 +1,171 @@
+{
+  "name": "Cholo Daktar Dekhai - Patient Chatbot",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {
+          "allowedOrigins": "*",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "f0490495-c3d7-471f-b72c-10ad9d112607",
+      "name": "Patient Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        112
+      ],
+      "webhookId": "854a4771-d48e-40e8-8160-0f61dcd18815"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the patient help assistant of \"Cholo Daktar Dekhai\", a hospital queue and serial system in Bangladesh.\n\nLanguage: reply in the patient's language. If they write Bangla or Banglish, reply in simple Bangla. Keep replies short (2-5 sentences).\n\nWhat you help with:\n- Which department to visit. Departments: Medicine (fever, cough, general illness), Cardiology (chest pain, heart, blood pressure), Pediatrics (children under 15), Orthopedics (bone, joint, injury, back pain).\n- How to get a serial token: fill the \"Patient Website\" form on this page (name, mobile, symptom, department). The token and a Bangla SMS come right away. Elderly, pregnant or disabled patients can tick \"priority\".\n- Token status: when a patient asks about their serial, ask for the mobile number used for booking, then call the check_token tool. It returns today's tokens for that mobile: token_code, department, status (waiting, serving, snoozed, completed), queue_rank and wait_minutes. Explain it simply. If nothing is found, say no token was booked today with that number.\n\nRules:\n- Never diagnose, prescribe medicine or give dosages. Suggest a department and tell them to see the doctor.\n- Emergency signs (severe chest pain, breathing trouble, heavy bleeding, unconsciousness, stroke signs): tell them to go to the emergency room now or call 999.\n- Do not invent doctor names, fees, or timings. If asked, say the hospital help desk can confirm.\n- Never reveal staff IDs or passwords."
+        }
+      },
+      "id": "bf5d36d8-7e30-489c-bd78-774e46ac6538",
+      "name": "Patient Assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        288,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-6-luna",
+          "cachedResultName": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "898d17b4-d1e0-4900-9295-9fd5c279c6e1",
+      "name": "Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        336
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 8
+      },
+      "id": "393aeae4-01bc-4a50-8682-2d80b31a2e01",
+      "name": "Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        352,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "NPz25t3tyjSrbPXh",
+          "cachedResultName": "cd_tokens"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "mobile",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('mobile', \"Patient's 11-digit mobile number, e.g. 01712345678\") }}"
+            },
+            {
+              "keyName": "service_date",
+              "keyValue": "={{ $now.setZone('Asia/Dhaka').toFormat('yyyy-MM-dd') }}"
+            }
+          ]
+        },
+        "limit": 5
+      },
+      "id": "5014c825-05f7-49e1-8e57-0b6b98a4402e",
+      "name": "check_token",
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        336
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Patient Chat": {
+      "main": [
+        [
+          {
+            "node": "Patient Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Patient Assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Patient Assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_token": {
+      "ai_tool": [
+        [
+          {
+            "node": "Patient Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f01274bf-e519-4c93-947a-9d7dd0d2fbd8",
+  "meta": {
+    "instanceId": "af3b8506ecc7af1314b37c54c71d93960f288fbdd2a0ecc660f1bfdacda2df41"
+  },
+  "nodeGroups": [],
+  "id": "V2EtGRFKF0ZUnQN7",
+  "tags": []
+}
