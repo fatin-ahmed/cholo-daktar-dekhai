@@ -9,7 +9,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 
   <script>
@@ -45,23 +44,6 @@
       --brand-navy: #0A2239;
       --brand-teal: #0D7377;
       --brand-mint: #1B998B;
-
-      /* @n8n/chat theme tokens */
-      --chat--color-primary: #0D7377;
-      --chat--color-primary-shade-50: #0B6164;
-      --chat--color-primary-shade-100: #094F52;
-      --chat--color-secondary: #1B998B;
-      --chat--color-white: #FFFFFF;
-      --chat--color-light: #F4F8F9;
-      --chat--color-light-shade-50: #E6F1F2;
-      --chat--color-dark: #0A2239;
-      --chat--header--background: #0A2239;
-      --chat--header--color: #FFFFFF;
-      --chat--toggle--background: #0D7377;
-      --chat--toggle--hover--background: #1B998B;
-      --chat--toggle--active--background: #0A2239;
-      --chat--border-radius: 1rem;
-      --chat--font-family: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, sans-serif;
     }
 
     html {
@@ -155,14 +137,6 @@
     .scrollbar-none::-webkit-scrollbar { display: none; }
     .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* Keep @n8n/chat drawer usable on mobile screens */
-    @media (max-width: 640px) {
-      :root {
-        --chat--window--width: calc(100vw - 1.5rem);
-        --chat--window--height: 70vh;
-      }
-    }
-
     /* Clean print layout for Wall QR Poster */
     @media print {
       body * { visibility: hidden; }
@@ -239,10 +213,9 @@
     <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-softtint border border-teal-100 text-slate-700 font-medium">
-          <span id="connDot" class="inline-block w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
-          <span id="connLabel">Connecting to n8n Cloud...</span>
+          <span id="connDot" class="inline-block w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
+          <span id="connLabel">Local Queue</span>
         </span>
-        <button id="retryLiveBtn" type="button" class="hidden text-[11px] font-bold text-tealbrand underline hover:text-navy">Retry Live</button>
         <span id="lastSyncLabel" class="text-[11px] text-slate-500 hidden sm:inline"></span>
       </div>
 
@@ -306,34 +279,36 @@
   <!-- Main Workspace -->
   <main class="max-w-6xl w-full mx-auto px-3 sm:px-5 py-3 pb-28 flex-1">
 
-    <!-- VIEW 1: PATIENT WEBSITE -->
-    <section id="viewPatient" role="tabpanel" aria-labelledby="tabPatient" class="fade-in grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- VIEW 1: PATIENT WEBSITE (Single Unified Portal) -->
+    <section id="viewPatient" role="tabpanel" aria-labelledby="tabPatient" class="fade-in max-w-xl mx-auto">
 
-      <!-- Patient Registration Form -->
-      <div id="patientFormCol" class="lg:col-span-5 ui-card p-5 sm:p-6 order-1">
-        <div class="flex items-center justify-between gap-2 mb-2">
+      <!-- Mode A: Registration Form -->
+      <div id="patientFormCol" class="ui-card p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
           <span class="text-[11px] font-bold uppercase tracking-wider text-tealbrand">Website / QR Check-In</span>
-          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Free · 0.00 BDT</span>
+          <div class="flex items-center gap-2">
+            <span id="patientFormLiveSummary" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-softtint text-navy border border-teal-100 num-tabular">Now Serving: —</span>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Free · 0.00 BDT</span>
+          </div>
         </div>
         <h2 class="text-xl font-extrabold text-navy mb-1">Get Your Doctor Serial</h2>
         <p class="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">
-          Type your symptoms in Bangla, Banglish, or English—or ask our Bangla AI Assistant in the bottom-right corner.
+          Enter your name, mobile number, and symptoms to get your live serial &amp; Bangla SMS instantly.
         </p>
 
         <div id="ptFormError" class="hidden mb-3.5 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700" role="alert"></div>
 
         <form id="patientCheckinForm" class="space-y-3.5" novalidate>
-          <div>
-            <label for="ptName" class="block text-xs font-semibold text-slate-700 mb-1">Patient Name <span class="text-rose-500">*</span></label>
-            <input id="ptName" type="text" required autocomplete="name" placeholder="e.g., Rahim Uddin" class="ui-input" />
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="ptPhone" class="block text-xs font-semibold text-slate-700">Mobile Number <span class="text-rose-500">*</span></label>
-              <span class="text-[11px] text-slate-400">11 digits (01XXXXXXXXX)</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="ptName" class="block text-xs font-semibold text-slate-700 mb-1">Patient Name <span class="text-rose-500">*</span></label>
+              <input id="ptName" type="text" required autocomplete="name" placeholder="e.g., Rahim Uddin" class="ui-input" />
             </div>
-            <input id="ptPhone" type="tel" required inputmode="tel" autocomplete="tel" placeholder="01712345678" value="01712345678" class="ui-input num-tabular" />
+
+            <div>
+              <label for="ptPhone" class="block text-xs font-semibold text-slate-700 mb-1">Mobile Number <span class="text-rose-500">*</span></label>
+              <input id="ptPhone" type="tel" required inputmode="tel" autocomplete="tel" placeholder="01712345678" class="ui-input num-tabular" />
+            </div>
           </div>
 
           <div>
@@ -349,25 +324,18 @@
 
           <div class="rounded-xl bg-softtint border border-teal-200/80 p-3.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-tealbrand">Smart Room Router</span>
+              <label for="ptDeptSelect" class="text-xs font-bold text-tealbrand">Smart Room Router</label>
               <div class="flex items-center gap-2">
                 <button id="ptResetRouteBtn" type="button" class="hidden text-[11px] font-semibold text-tealbrand underline">Auto-detect</button>
                 <span id="aiUrgencyBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-teal-100 text-tealbrand font-bold">REGULAR</span>
               </div>
             </div>
-            <div>
-              <label for="ptDeptSelect" class="sr-only">Department</label>
-              <select id="ptDeptSelect" class="ui-input bg-white text-xs sm:text-sm font-semibold">
-                <option value="Medicine">Medicine OPD · Room 204</option>
-                <option value="Cardiology">Cardiology · Room 302</option>
-                <option value="Pediatrics">Pediatrics · Room 108</option>
-                <option value="Orthopedics">Orthopedics · Room 215</option>
-              </select>
-            </div>
-            <div class="text-xs text-slate-600 flex items-center justify-between">
-              <span>Assigned: <strong id="aiRoomText" class="text-navy">Medicine OPD · Room 204</strong></span>
-              <span class="text-[11px] text-slate-500">Live n8n sync</span>
-            </div>
+            <select id="ptDeptSelect" class="ui-input bg-white text-xs sm:text-sm font-semibold">
+              <option value="Medicine">Medicine OPD · Room 204</option>
+              <option value="Cardiology">Cardiology · Room 302</option>
+              <option value="Pediatrics">Pediatrics · Room 108</option>
+              <option value="Orthopedics">Orthopedics · Room 215</option>
+            </select>
           </div>
 
           <!-- Emergency Alert Banner -->
@@ -385,59 +353,59 @@
             <span>Get Live Serial Token</span>
           </button>
         </form>
+
+        <!-- Collapsible Existing Ticket Lookup -->
+        <div class="mt-4 pt-3.5 border-t border-slate-100">
+          <button id="toggleTrackLookupBtn" type="button" aria-expanded="false" aria-controls="trackTicketForm" class="w-full text-center text-xs font-semibold text-tealbrand hover:text-navy underline">
+            Already booked a serial? Check status by mobile
+          </button>
+          <form id="trackTicketForm" class="hidden mt-3 flex flex-col sm:flex-row gap-2">
+            <label for="trackMobileInput" class="sr-only">Track booked token by mobile number</label>
+            <input id="trackMobileInput" type="tel" inputmode="tel" placeholder="Enter 11-digit mobile number..." class="ui-input !min-h-[42px] num-tabular flex-1" />
+            <button id="trackMobileBtn" type="submit" class="min-h-[42px] px-4 py-2 rounded-xl bg-navy hover:bg-navysoft text-white text-xs font-bold transition shrink-0">Find My Serial</button>
+          </form>
+        </div>
       </div>
 
-      <!-- Active Ticket Pass, Room Live Status & Bangla SMS Preview -->
-      <div id="patientTicketCol" class="lg:col-span-7 space-y-4 order-2">
-
-        <!-- My Active Serial Ticket Card -->
+      <!-- Mode B: Active Serial Ticket Pass & Bangla SMS Preview (shown after check-in or lookup) -->
+      <div id="patientTicketCol" class="hidden space-y-4">
         <div id="myTicketCard" class="bg-navy text-white rounded-2xl shadow-hero overflow-hidden">
           <div class="p-5 sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-[11px] font-bold uppercase tracking-wider text-teal-300">My Live Serial Ticket</span>
-                  <span id="myTokenStatus" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100">NO ACTIVE TOKEN</span>
+                  <span id="myTokenStatus" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100">WAITING</span>
                 </div>
                 <div class="flex items-baseline gap-3 mt-2">
                   <span id="myTokenCode" class="text-4xl sm:text-5xl font-extrabold tracking-tight num-tabular">—</span>
                 </div>
-                <p id="myTokenMeta" class="text-xs sm:text-sm text-slate-300 mt-1.5">Submit the form to get your live serial, or look up a booked number below.</p>
+                <p id="myTokenMeta" class="text-xs sm:text-sm text-slate-300 mt-1.5"></p>
               </div>
 
               <div class="bg-white/10 rounded-xl px-4 py-3 border border-white/15 text-left sm:text-right min-w-[140px]">
                 <div class="text-[11px] text-teal-200 font-medium">Estimated Wait</div>
                 <div id="myTokenEta" class="text-2xl sm:text-3xl font-extrabold text-teal-300 num-tabular">—</div>
-                <div id="myTokenAhead" class="text-xs text-slate-200 mt-0.5 num-tabular">Not checked in</div>
+                <div id="myTokenAhead" class="text-xs text-slate-200 mt-0.5 num-tabular"></div>
               </div>
             </div>
 
-            <!-- Queue Progress Bar (visible when active ticket exists) -->
-            <div id="myTokenProgressWrap" class="hidden mt-4">
+            <div id="myTokenProgressWrap" class="mt-4">
               <div class="h-2 w-full rounded-full bg-white/15 overflow-hidden">
                 <div id="myTokenProgressBar" class="h-full rounded-full bg-emerald-400 transition-all duration-500" style="width: 15%"></div>
               </div>
             </div>
 
-            <!-- Track Existing Token by Mobile (visible when no active ticket) -->
-            <form id="trackTicketForm" class="mt-4 pt-4 border-t border-white/15 flex flex-col sm:flex-row gap-2">
-              <label for="trackMobileInput" class="sr-only">Track booked token by mobile number</label>
-              <input id="trackMobileInput" type="tel" inputmode="tel" placeholder="Already booked? Enter 11-digit mobile to track..." class="flex-1 min-h-[42px] rounded-xl bg-white/10 border border-white/20 px-3.5 py-2 text-xs sm:text-sm text-white placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-300 num-tabular" />
-              <button id="trackMobileBtn" type="submit" class="min-h-[42px] px-4 py-2 rounded-xl bg-mintbrand hover:bg-teal-500 text-white text-xs font-bold transition shrink-0">Find My Serial</button>
-            </form>
-
-            <!-- Ticket Quick Actions (visible when active ticket exists) -->
-            <div id="myTicketFooterActions" class="hidden mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+            <div id="myTicketFooterActions" class="mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
               <button id="switchToTicketDeptBtn" type="button" class="hidden text-teal-300 font-semibold underline hover:text-white">Switch view to my ticket's department</button>
               <span id="myTicketPatientLabel" class="text-slate-200"></span>
-              <button id="clearMyTokenBtn" type="button" class="text-slate-300 hover:text-white underline font-medium ml-auto">Clear / Book Another</button>
+              <button id="clearMyTokenBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold ml-auto transition">← Book Another Serial</button>
             </div>
           </div>
 
-          <!-- Room Live Display Strip -->
           <div class="bg-navysoft/90 px-5 sm:px-6 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200 num-tabular">
             <span>Room Live Now Serving: <strong id="nowServingInline" class="text-white font-bold">—</strong></span>
-            <span id="patientRoomWaitSummary" class="text-teal-200">Auto-syncs every 10s with n8n</span>
+            <span id="patientRoomWaitSummary" class="text-teal-200">Auto-syncs every 10s</span>
           </div>
         </div>
 
@@ -454,19 +422,8 @@
             চলো ডাক্তার দেখাই: টোকেন নিলে আপনার বাংলা এসএমএস প্রিভিউ এখানে দেখা যাবে।
           </div>
         </div>
-
-        <!-- Bangla AI Assistant Callout -->
-        <div class="ui-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="text-xs text-slate-600 leading-relaxed">
-            <strong class="text-navy block sm:inline">Need help in Bangla?</strong>
-            Ask our floating n8n AI Assistant at the bottom-right corner which department to visit or check your serial by mobile number.
-          </div>
-          <button id="openChatWidgetBtn" type="button" class="min-h-[38px] shrink-0 text-xs font-bold px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
-            Ask Bangla AI →
-          </button>
-        </div>
-
       </div>
+
     </section>
 
     <!-- VIEW 2: TICKET COUNTER -->
@@ -479,7 +436,7 @@
           <button id="fillCounterDemoBtn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-softtint text-tealbrand border border-teal-100 hover:bg-teal-100 transition">Fill Demo (CNT-102)</button>
         </div>
         <h2 class="text-xl font-extrabold text-navy mb-1">Counter Operator Sign-In</h2>
-        <p class="text-xs sm:text-sm text-slate-600 mb-4">Verifies credentials via n8n staff table (Demo: <code>CNT-102</code> / <code>demo1234</code>).</p>
+        <p class="text-xs sm:text-sm text-slate-600 mb-4">Verifies credentials with live server (Demo: <code>CNT-102</code> / <code>demo1234</code>).</p>
 
         <div id="cntLoginError" class="hidden mb-3.5 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700" role="alert"></div>
 
@@ -629,7 +586,7 @@
           <button id="fillDoctorDemoBtn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-softtint text-tealbrand border border-teal-100 hover:bg-teal-100 transition">Fill Demo (DOC-2041)</button>
         </div>
         <h2 class="text-xl font-extrabold text-navy mb-1">Doctor Sign-In</h2>
-        <p class="text-xs sm:text-sm text-slate-600 mb-4">Authenticated via n8n staff table (Demo: <code>DOC-2041</code> / <code>demo1234</code>).</p>
+        <p class="text-xs sm:text-sm text-slate-600 mb-4">Authenticated with live server (Demo: <code>DOC-2041</code> / <code>demo1234</code>).</p>
 
         <div id="docLoginError" class="hidden mb-3.5 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700" role="alert"></div>
 
@@ -776,7 +733,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
           <div>
             <h3 class="text-base font-extrabold text-navy">Live Bangla SMS Audit Log</h3>
-            <p class="text-xs text-slate-500">Latest notifications logged via n8n Data Table</p>
+            <p class="text-xs text-slate-500">Latest notifications logged by server</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label for="adminDeptFilter" class="sr-only">Filter by department</label>
@@ -819,7 +776,7 @@
   </main>
 
   <footer class="border-t border-teal-100 bg-white/90 py-3.5 px-4 text-center text-xs text-slate-500">
-    Built by <strong class="text-navy">MD. Fatin Ahamed</strong> (CSE, BRAC University) · Cholo Daktar Dekhai (NoSerial AI) · Powered by n8n Automation
+    Built by <strong class="text-navy">MD. Fatin Ahamed</strong> (CSE, BRAC University) · Cholo Daktar Dekhai (NoSerial AI) · Node.js Live Server
   </footer>
 
   <!-- Scannable Wall QR Modal -->
@@ -858,11 +815,54 @@
     </div>
   </div>
 
-  <!-- Toast (bottom-left so it never overlaps n8n chat bubble at bottom-right) -->
+  <!-- Toast (bottom-left so it never overlaps floating chat bubble at bottom-right) -->
   <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 left-4 sm:left-5 z-50 max-w-[calc(100vw-6.5rem)] sm:max-w-sm bg-navy text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-xl border border-teal-400/40"></div>
 
+  <!-- Floating Bangla Patient Assistant Widget -->
+  <div id="cdChatRoot" class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-3">
+    <div id="cdChatWin" role="dialog" aria-label="Cholo Daktar Dekhai Bangla Chat" class="hidden w-[calc(100vw-2rem)] sm:w-96 h-[500px] max-h-[75vh] bg-white rounded-2xl shadow-2xl border border-teal-200 flex flex-col overflow-hidden fade-in">
+      <div class="bg-navy text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <div class="font-bold text-sm truncate">চলো ডাক্তার দেখাই</div>
+          <div class="text-[11px] text-teal-200 truncate">সিরিয়াল ও বিভাগ বিষয়ে সাহায্য</div>
+        </div>
+        <button id="cdChatClose" type="button" aria-label="Close chat" class="w-8 h-8 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 text-sm font-bold flex items-center justify-center transition">✕</button>
+      </div>
+
+      <div id="cdChatMessages" class="flex-1 p-3.5 overflow-y-auto space-y-2.5 bg-canvas text-xs sm:text-sm">
+        <div class="mr-6 bg-white border border-teal-100 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-navy shadow-sm">
+          আসসালামু আলাইকুম! আমি চলো ডাক্তার দেখাই সহকারী।
+        </div>
+        <div class="mr-6 bg-white border border-teal-100 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-navy shadow-sm">
+          কোন বিভাগে যাবেন বা আপনার সিরিয়াল জানতে চাইলে লিখুন।
+        </div>
+      </div>
+
+      <div class="px-3 py-2 border-t border-teal-100 bg-softtint/70 flex flex-wrap gap-1.5 shrink-0">
+        <button type="button" data-chat-prompt="জ্বর ও কাশি" class="cd-chat-quick text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-teal-200 text-tealbrand hover:bg-teal-50 transition">জ্বর ও কাশি</button>
+        <button type="button" data-chat-prompt="বুকে ব্যথা" class="cd-chat-quick text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-teal-200 text-tealbrand hover:bg-teal-50 transition">বুকে ব্যথা</button>
+        <button type="button" data-chat-prompt="আমার সিরিয়াল কত?" class="cd-chat-quick text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-teal-200 text-tealbrand hover:bg-teal-50 transition">সিরিয়াল চেক</button>
+      </div>
+
+      <form id="cdChatForm" class="p-2.5 border-t border-teal-100 bg-white flex items-center gap-2 shrink-0">
+        <label for="cdChatInput" class="sr-only">Write your message</label>
+        <input id="cdChatInput" type="text" placeholder="আপনার প্রশ্ন লিখুন..." class="ui-input !min-h-[40px] text-xs sm:text-sm" />
+        <button id="cdChatSendBtn" type="submit" class="min-h-[40px] px-3.5 rounded-xl bg-tealbrand hover:bg-mintbrand text-white text-xs font-bold shrink-0 transition disabled:opacity-50">পাঠান</button>
+      </form>
+    </div>
+
+    <button id="cdChatToggle" type="button" aria-label="Open Bangla Patient Assistant" aria-expanded="false" aria-controls="cdChatWin" class="w-14 h-14 rounded-full bg-tealbrand hover:bg-mintbrand text-white shadow-xl flex items-center justify-center transition border-2 border-white/80">
+      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+    </button>
+  </div>
+
   <script>
-    const N8N_WEBHOOK_URL = 'https://ahmed6058.app.n8n.cloud/webhook/cholo-daktar';
+    const API_QUEUE_PATH = '/api/cholo-daktar';
+    const API_CHAT_PATH = '/api/chat';
+    let activeQueueUrl = API_QUEUE_PATH;
+    let activeChatUrl = API_CHAT_PATH;
     const DEPT_ROOMS = {
       Medicine: 'Room 204',
       Cardiology: 'Room 302',
@@ -891,7 +891,7 @@
     const servedDetailsCache = {};
     const consultStartTimes = {};
 
-    // Local fallback state (activates automatically if n8n Cloud is unreachable or offline)
+    // Local demo fallback state (activates automatically if the Node.js server is offline or opened via file://)
     const fallbackState = {
       seq: { Medicine: 3, Cardiology: 2, Pediatrics: 2, Orthopedics: 1 },
       doneCount: { Medicine: 1, Cardiology: 0, Pediatrics: 1, Orthopedics: 0 },
@@ -980,13 +980,35 @@
 
     function setConnStatus(live, note) {
       usingFallback = !live;
-      el('connDot').className = 'inline-block w-2 h-2 rounded-full pulse-dot ' + (live ? 'bg-emerald-500' : 'bg-amber-500');
-      el('connLabel').textContent = live ? 'n8n Cloud Live' : (note || 'Demo Mode (n8n unreachable)');
-      el('retryLiveBtn').classList.toggle('hidden', live);
+      el('connDot').className = 'inline-block w-2 h-2 rounded-full pulse-dot ' + (live ? 'bg-emerald-500' : 'bg-teal-500');
+      el('connLabel').textContent = live ? 'Local Node.js Live' : (note || 'Local Queue');
       if (live) {
         el('lastSyncLabel').textContent = 'Synced ' + formatDhakaTime(new Date().toISOString());
       }
     }
+
+    async function detectBackendMode() {
+      try {
+        if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+          return 'offline';
+        }
+        activeQueueUrl = window.location.origin + API_QUEUE_PATH;
+        activeChatUrl = window.location.origin + API_CHAT_PATH;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 800);
+        const r = await fetch('/api/health', { cache: 'no-store', signal: controller.signal });
+        clearTimeout(timer);
+        if (r.ok) {
+          const info = await r.json();
+          if (info && info.service === 'cholo-daktar-local') {
+            return 'local';
+          }
+        }
+      } catch (e) {}
+      return 'offline';
+    }
+
+    window.__cdBackendPromise = detectBackendMode();
 
     function saveActiveTicket(ticket) {
       activeTicket = ticket;
@@ -1172,13 +1194,14 @@
     }
 
     async function cdApi(payload, options = {}) {
-      if (options.localOnly) {
+      if (options.localOnly || (window.location.protocol !== 'http:' && window.location.protocol !== 'https:')) {
+        setConnStatus(false, 'Local Queue');
         return localFallbackApi(payload);
       }
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 12000);
       try {
-        const r = await fetch(N8N_WEBHOOK_URL, {
+        const r = await fetch(activeQueueUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -1204,7 +1227,7 @@
         return data;
       } catch (err) {
         clearTimeout(timeoutId);
-        setConnStatus(false, 'Demo Mode (n8n offline)');
+        setConnStatus(false, 'Local Queue');
         return localFallbackApi(payload);
       }
     }
@@ -1212,7 +1235,6 @@
     function updateRoomRouterDisplay(dept, urgency) {
       routedDept = dept;
       if (el('ptDeptSelect').value !== dept) el('ptDeptSelect').value = dept;
-      el('aiRoomText').textContent = dept + ' OPD · ' + (DEPT_ROOMS[dept] || 'OPD');
       el('aiUrgencyBadge').textContent = urgency;
       el('aiUrgencyBadge').className = 'text-[11px] px-2.5 py-0.5 rounded-full font-bold ' + (
         urgency === 'EMERGENCY' ? 'bg-rose-100 text-rose-700 border border-rose-200' :
@@ -1275,6 +1297,7 @@
       const waitCount = data.waiting_count != null ? data.waiting_count : queue.length;
       const avgMin = data.avg_consult_minutes != null ? data.avg_consult_minutes : 8;
 
+      el('patientFormLiveSummary').textContent = 'Now Serving: ' + (nowCode || '—') + ' · ' + waitCount + ' waiting';
       el('nowServingInline').textContent = nowCode || '—';
       el('patientRoomWaitSummary').textContent = waitCount + ' waiting · ~' + avgMin + ' min/patient';
 
@@ -1282,25 +1305,13 @@
       const ticketCol = el('patientTicketCol');
       const hasTicket = Boolean(activeTicket && activeTicket.code);
 
-      // On mobile, surface active ticket pass first if user holds a token
-      formCol.classList.toggle('order-2', hasTicket);
-      formCol.classList.toggle('order-1', !hasTicket);
-      ticketCol.classList.toggle('order-1', hasTicket);
-      ticketCol.classList.toggle('order-2', !hasTicket);
-
-      el('trackTicketForm').classList.toggle('hidden', hasTicket);
-      el('myTicketFooterActions').classList.toggle('hidden', !hasTicket);
-      el('myTokenProgressWrap').classList.toggle('hidden', !hasTicket);
+      // Single unified portal: show either Registration Form OR Active Serial Ticket
+      formCol.classList.toggle('hidden', hasTicket);
+      ticketCol.classList.toggle('hidden', !hasTicket);
 
       if (!hasTicket) {
         el('myTokenCode').textContent = '—';
         el('myTokenStatus').textContent = 'NO ACTIVE TOKEN';
-        el('myTokenStatus').className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100';
-        el('myTokenMeta').textContent = currentDept + ' · ' + (DEPT_ROOMS[currentDept] || 'OPD') + ' · Fill the form to get a serial';
-        el('myTokenEta').textContent = '—';
-        el('myTokenAhead').textContent = waitCount + ' waiting now';
-        el('switchToTicketDeptBtn').classList.add('hidden');
-        el('myTicketPatientLabel').textContent = '';
         return;
       }
 
@@ -1750,13 +1761,13 @@
 
     el('refreshNowBtn').addEventListener('click', async () => {
       el('syncIcon').classList.add('animate-spin');
+      await detectBackendMode();
       if (!el('viewAdmin').classList.contains('hidden')) await refreshAdmin();
       else await refreshQueue();
       el('syncIcon').classList.remove('animate-spin');
       showToast('Synced with queue backend.');
     });
 
-    el('retryLiveBtn').addEventListener('click', () => el('refreshNowBtn').click());
     el('refreshAdminBtn').addEventListener('click', async () => {
       await refreshAdmin();
       showToast('Dashboard stats refreshed.');
@@ -1784,7 +1795,7 @@
       el('cntSymptom').value = b.dataset.cntSymptom;
     }));
 
-    // Patient Web Check-in -> n8n issue_token
+    // Patient Web Check-in -> /api/cholo-daktar issue_token
     el('patientCheckinForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errBox = el('ptFormError');
@@ -1807,7 +1818,7 @@
       el('ptPhone').value = mobile;
 
       const btn = el('ptSubmitBtn');
-      setButtonBusy(btn, true, 'Issuing Token via n8n...', 'Get Live Serial Token');
+      setButtonBusy(btn, true, 'Issuing Token...', 'Get Live Serial Token');
       try {
         const res = await cdApi({
           action: 'issue_token',
@@ -1846,13 +1857,13 @@
         routeSymptomLocal();
 
         await refreshQueue();
-        showToast('Token ' + (res.token_code || '') + ' issued via ' + (usingFallback ? 'Demo Mode' : 'n8n Live') + '!');
+        showToast('Token ' + (res.token_code || '') + ' issued!');
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove('hidden');
         showToast(err.message);
       } finally {
-        setButtonBusy(btn, false, 'Issuing Token via n8n...', 'Get Live Serial Token');
+        setButtonBusy(btn, false, 'Issuing Token...', 'Get Live Serial Token');
       }
     });
 
@@ -1907,16 +1918,18 @@
       if (activeTicket && activeTicket.department) setDepartment(activeTicket.department);
     });
 
+    el('toggleTrackLookupBtn').addEventListener('click', () => {
+      const form = el('trackTicketForm');
+      const willOpen = form.classList.contains('hidden');
+      form.classList.toggle('hidden');
+      el('toggleTrackLookupBtn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen) el('trackMobileInput').focus();
+    });
+
     el('clearMyTokenBtn').addEventListener('click', () => {
       saveActiveTicket(null);
       renderPatientTicketPanel(latestQueueData);
-      showToast('Ticket cleared. You can register a new patient.');
-    });
-
-    el('openChatWidgetBtn').addEventListener('click', () => {
-      const toggle = document.querySelector('.chat-window-toggle, [class*="chat-toggle"]');
-      if (toggle) toggle.click();
-      else showToast('Click the teal chat icon at the bottom-right corner.');
+      showToast('Ready to book a new serial.');
     });
 
     // Counter Staff Auth & Console
@@ -2121,7 +2134,7 @@
     el('printQrPosterBtn').addEventListener('click', () => window.print());
 
     // Hydrate URL params, saved ticket & staff sessions
-    (function initApp() {
+    (async function initApp() {
       loadSavedTicket();
 
       const sessions = getStaffSessions();
@@ -2147,7 +2160,8 @@
       } catch (e) {}
 
       routeSymptomLocal();
-      refreshQueue();
+      await window.__cdBackendPromise;
+      await refreshQueue();
       setInterval(updateConsultTimer, 1000);
       setInterval(() => {
         if (document.hidden) return;
@@ -2164,32 +2178,123 @@
         }
       });
     })();
-  </script>
 
-  <!-- Live n8n Patient AI Chatbot Widget (preserved intact) -->
-  <script type="module">
-    import { createChat } from 'https://cdn.jsdelivr.net/npm/@n8n/chat/dist/chat.bundle.es.js';
-    try {
-      createChat({
-        webhookUrl: 'https://ahmed6058.app.n8n.cloud/webhook/854a4771-d48e-40e8-8160-0f61dcd18815/chat',
-        mode: 'window',
-        showWelcomeScreen: false,
-        loadPreviousSession: false,
-        initialMessages: [
-          'আসসালামু আলাইকুম! আমি চলো ডাক্তার দেখাই সহকারী।',
-          'কোন বিভাগে যাবেন বা আপনার সিরিয়াল জানতে চাইলে লিখুন।'
-        ],
-        i18n: {
-          en: {
-            title: 'চলো ডাক্তার দেখাই',
-            subtitle: 'সিরিয়াল ও বিভাগ বিষয়ে সাহায্য',
-            inputPlaceholder: 'আপনার প্রশ্ন লিখুন...',
-            getStarted: 'শুরু করুন',
-            footer: ''
-          }
+    // Built-in Bangla Patient Assistant Chat Widget (connected to Node.js /api/chat with offline fallback)
+    (function initBanglaChatWidget() {
+      const win = el('cdChatWin');
+      const toggle = el('cdChatToggle');
+      const closeBtn = el('cdChatClose');
+      const msgs = el('cdChatMessages');
+      const form = el('cdChatForm');
+      const inp = el('cdChatInput');
+      const sendBtn = el('cdChatSendBtn');
+      if (!win || !toggle || !closeBtn || !msgs || !form || !inp) return;
+
+      const sessionId = 'chat-' + Math.random().toString(36).slice(2, 10);
+
+      function appendBubble(text, sender) {
+        const div = document.createElement('div');
+        if (sender === 'user') {
+          div.className = 'ml-10 bg-tealbrand text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 shadow-sm whitespace-pre-line';
+        } else {
+          div.className = 'mr-6 bg-white border border-teal-100 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-navy shadow-sm whitespace-pre-line';
         }
+        div.textContent = text;
+        msgs.appendChild(div);
+        msgs.scrollTop = msgs.scrollHeight;
+        return div;
+      }
+
+      function offlineChatReply(text) {
+        const t = String(text || '').toLowerCase();
+        const mobMatch = text.match(/(?:\+?88)?01[3-9][\s\-]?\d{8}/);
+        if (mobMatch) {
+          const mob = normalizeMobile(mobMatch[0]);
+          const depts = Object.keys(DEPT_ROOMS);
+          for (const d of depts) {
+            const ns = fallbackState.nowServing[d];
+            if (ns && normalizeMobile(ns.mobile) === mob) {
+              return `টোকেন ${ns.token_code} (${d}, ${DEPT_ROOMS[d]}): এখনই আপনার পালা! অনুগ্রহ করে ডাক্তারের রুমে আসুন।`;
+            }
+            const idx = (fallbackState.queues[d] || []).findIndex(q => normalizeMobile(q.mobile) === mob);
+            if (idx >= 0) {
+              const q = fallbackState.queues[d][idx];
+              const ahead = idx + (ns ? 1 : 0);
+              return `টোকেন ${q.token_code} (${d}, ${DEPT_ROOMS[d]}): অপেক্ষমাণ। আপনার আগে ${ahead} জন, আনুমানিক অপেক্ষা ~${ahead * 8} মিনিট।`;
+            }
+          }
+          return `আজ (${mob}) নম্বরে কোনো সিরিয়াল পাওয়া যায়নি।`;
+        }
+        if (/buk|chest|shash|breath|বুকে|শ্বাস/.test(t)) {
+          return 'সতর্কতা: তীব্র বুকে ব্যথা বা শ্বাসকষ্ট হলে সরাসরি জরুরি বিভাগে যান অথবা ৯৯৯-এ কল করুন। সাধারণ হৃদরোগ পরামর্শের জন্য Cardiology (রুম ৩০২)-এ দেখান।';
+        }
+        if (/shishu|baby|child|শিশু|বাচ্চা/.test(t)) {
+          return 'শিশুদের (১৫ বছরের নিচে) জন্য Pediatrics (রুম ১০৮)-এ দেখান। "Patient Website" ফর্ম থেকে ফ্রি সিরিয়াল নিতে পারবেন।';
+        }
+        if (/bone|knee|joint|hath|pa|komor|হাড়|হাঁটু|কোমর/.test(t)) {
+          return 'হাড় ও জয়েন্টের সমস্যার জন্য Orthopedics (রুম ২১৫)-এ দেখান।';
+        }
+        if (/jor|kashi|fever|জ্বর|কাশি/.test(t)) {
+          return 'জ্বর, কাশি বা সাধারণ অসুস্থতার জন্য Medicine OPD (রুম ২০৪)-এ দেখান।';
+        }
+        if (/serial|token|সিরিয়াল|টোকেন/.test(t)) {
+          return 'আপনার সিরিয়াল জানতে ১১ সংখ্যার মোবাইল নম্বর লিখুন, অথবা নতুন সিরিয়াল নিতে "Patient Website" ফর্মটি পূরণ করুন।';
+        }
+        return 'হ্যালো! আপনার উপসর্গ লিখলে সঠিক বিভাগ ও রুম জানিয়ে দেব, অথবা ১১ সংখ্যার মোবাইল নম্বর দিলে আপনার আজকের সিরিয়াল চেক করে দেব।';
+      }
+
+      async function sendChatText(text) {
+        const clean = String(text || '').trim();
+        if (!clean) return;
+        appendBubble(clean, 'user');
+        if (sendBtn) sendBtn.disabled = true;
+        const typingEl = appendBubble('লিখছে...', 'bot');
+        try {
+          if (window.__cdBackendPromise) await window.__cdBackendPromise;
+          if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+            typingEl.textContent = offlineChatReply(clean);
+            return;
+          }
+          const r = await fetch(activeChatUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'sendMessage', sessionId, chatInput: clean })
+          });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const data = await r.json();
+          typingEl.textContent = data.output || data.text || offlineChatReply(clean);
+        } catch (err) {
+          typingEl.textContent = offlineChatReply(clean);
+        } finally {
+          if (sendBtn) sendBtn.disabled = false;
+          msgs.scrollTop = msgs.scrollHeight;
+        }
+      }
+
+      toggle.addEventListener('click', () => {
+        const willOpen = win.classList.contains('hidden');
+        win.classList.toggle('hidden');
+        toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen) inp.focus();
       });
-    } catch (e) {}
+
+      closeBtn.addEventListener('click', () => {
+        win.classList.add('hidden');
+        toggle.setAttribute('aria-expanded', 'false');
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = inp.value.trim();
+        if (!text) return;
+        inp.value = '';
+        await sendChatText(text);
+      });
+
+      document.querySelectorAll('.cd-chat-quick').forEach(btn => {
+        btn.addEventListener('click', () => sendChatText(btn.dataset.chatPrompt || btn.textContent));
+      });
+    })();
   </script>
 </body>
 </html>

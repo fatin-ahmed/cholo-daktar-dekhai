@@ -37,25 +37,28 @@ You stand in a long line just to get a paper serial slip. Then you sit for hours
 
 ---
 
-## 🚀 Try It Yourself
+## 🚀 Run Locally (Live Server + Bangla Chatbot)
 
-1. Open the **`index.html`** file in any web browser (or visit the live website link).
-2. Try getting a serial on the **Patient Website** tab, or ask a question in the teal **Chat** button at the bottom right.
-3. Want to test the staff screens? Use these demo logins:
+1. Open a terminal in the project root folder and start the zero-dependency Node.js server:
+   ```bash
+   node server.js
+   ```
+   *(Or `npm start`. Optional: set `GEMINI_API_KEY` before starting if you want Gemini LLM replies in addition to the built-in smart Bangla/Banglish patient assistant.)*
+2. Open **`http://127.0.0.1:8080/`** in your browser.
+   - The header badge will show **`Local Node.js Live`**, all tokens & Bangla SMS logs persist in `data/queue-db.json`, and the bottom-right Bangla Patient Assistant widget connects live to `/api/chat`.
+   - You can also open **`index.html`** directly for standalone local browser mode.
+3. Staff demo logins:
 
 | Screen | Staff ID | Password |
 | :--- | :--- | :--- |
 | Ticket Counter | `CNT-102` | `demo1234` |
 | Doctor Screen | `DOC-2041` | `demo1234` |
 
-*(Even if the live automation server is offline, the app smoothly switches to an interactive demo mode so you can explore every button anytime.)*
-
 ---
 
 ## 🛠️ Built With
 - **Design & Web App:** HTML, Tailwind CSS, JavaScript
-- **Smart Automation & Bangla AI Chat:** n8n Automation Workflows
-- **Backend & Prediction Engine:** Python, FastAPI, Machine Learning
+- **Live Backend & Bangla Chatbot:** Zero-dependency Node.js (`server.js`) + JSON persistence (`data/queue-db.json`)
 
 ---
 

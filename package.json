@@ -1,0 +1,14 @@
+{
+  "name": "cholo-daktar-dekhai",
+  "version": "1.1.0",
+  "description": "Cholo Daktar Dekhai (NoSerial AI) — Smart Hospital Queue & Bangla AI Assistant with Local Node.js Live Server",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
