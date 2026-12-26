@@ -216,6 +216,7 @@
           <span id="connDot" class="inline-block w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
           <span id="connLabel">Local Queue</span>
         </span>
+        <span id="statChamberBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-bold text-[11px]">Not Started</span>
         <span id="lastSyncLabel" class="text-[11px] text-slate-500 hidden sm:inline"></span>
       </div>
 
@@ -338,6 +339,30 @@
             </select>
           </div>
 
+          <!-- Dhaka Commute Travel-Buffer Selector -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold text-navy">Commute Distance / Travel-Buffer</span>
+              <span id="ptFormBatchHint" class="text-[11px] font-semibold text-tealbrand num-tabular">Batch 1 · 6:00–7:00 PM</span>
+            </div>
+            <input id="ptTravelBuffer" type="hidden" value="nearby" />
+            <div class="grid grid-cols-3 gap-2" role="group" aria-label="Travel buffer distance">
+              <button type="button" data-travel-buffer="nearby" class="travel-buffer-btn text-left p-2.5 rounded-xl border-2 border-tealbrand bg-tealbrand text-white transition">
+                <div class="text-xs font-extrabold leading-tight">Nearby</div>
+                <div class="text-[11px] opacity-90 num-tabular mt-0.5">15 min / 3 turns</div>
+              </button>
+              <button type="button" data-travel-buffer="medium" class="travel-buffer-btn text-left p-2.5 rounded-xl border border-slate-200 bg-white text-navy hover:border-teal-300 transition">
+                <div class="text-xs font-extrabold leading-tight">Medium</div>
+                <div class="text-[11px] text-slate-500 num-tabular mt-0.5">45 min / 8 turns</div>
+              </button>
+              <button type="button" data-travel-buffer="far" class="travel-buffer-btn text-left p-2.5 rounded-xl border border-slate-200 bg-white text-navy hover:border-teal-300 transition">
+                <div class="text-xs font-extrabold leading-tight">Far</div>
+                <div class="text-[11px] text-slate-500 num-tabular mt-0.5">90 min / 15 turns</div>
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500">Distant patients get a <strong>2-Stage Bangla SMS</strong>: Departure Alert early + Final Ready Alert 3 turns before turn.</p>
+          </div>
+
           <!-- Emergency Alert Banner -->
           <div id="ptEmergencyAlert" class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 leading-relaxed" role="alert">
             <strong class="block font-bold text-rose-900">Emergency Warning Signs Detected</strong>
@@ -346,7 +371,7 @@
 
           <label class="flex items-center gap-2.5 min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm text-slate-700 cursor-pointer transition">
             <input id="ptPriority" type="checkbox" class="w-4 h-4 accent-tealbrand rounded" />
-            <span>Priority needed (Elderly 60+, Pregnant, or Disabled)</span>
+            <span>Priority needed (Elderly 60+, Pregnant, or Disabled · 3:1 Fairness)</span>
           </label>
 
           <button id="ptSubmitBtn" type="submit" class="w-full min-h-[48px] py-3 px-4 rounded-xl bg-tealbrand hover:bg-mintbrand text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-60">
@@ -354,15 +379,19 @@
           </button>
         </form>
 
-        <!-- Collapsible Existing Ticket Lookup -->
+        <!-- Collapsible Existing Ticket Lookup & Basic-Phone Missed Call Simulator -->
         <div class="mt-4 pt-3.5 border-t border-slate-100">
           <button id="toggleTrackLookupBtn" type="button" aria-expanded="false" aria-controls="trackTicketForm" class="w-full text-center text-xs font-semibold text-tealbrand hover:text-navy underline">
-            Already booked a serial? Check status by mobile
+            Already booked or using a button phone? Check status / Missed Call SMS
           </button>
-          <form id="trackTicketForm" class="hidden mt-3 flex flex-col sm:flex-row gap-2">
-            <label for="trackMobileInput" class="sr-only">Track booked token by mobile number</label>
-            <input id="trackMobileInput" type="tel" inputmode="tel" placeholder="Enter 11-digit mobile number..." class="ui-input !min-h-[42px] num-tabular flex-1" />
-            <button id="trackMobileBtn" type="submit" class="min-h-[42px] px-4 py-2 rounded-xl bg-navy hover:bg-navysoft text-white text-xs font-bold transition shrink-0">Find My Serial</button>
+          <form id="trackTicketForm" class="hidden mt-3 space-y-2.5">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <label for="trackMobileInput" class="sr-only">Track booked token by mobile number</label>
+              <input id="trackMobileInput" type="tel" inputmode="tel" placeholder="Enter 11-digit mobile number..." class="ui-input !min-h-[42px] num-tabular flex-1" />
+              <button id="trackMobileBtn" type="submit" class="min-h-[42px] px-4 py-2 rounded-xl bg-navy hover:bg-navysoft text-white text-xs font-bold transition shrink-0">Find My Serial</button>
+              <button id="missedCallLookupBtn" type="button" class="min-h-[42px] px-3.5 py-2 rounded-xl bg-softtint hover:bg-teal-100 text-tealbrand border border-teal-200 text-xs font-bold transition shrink-0">Missed Call SMS</button>
+            </div>
+            <div id="missedCallResultBox" class="hidden rounded-xl bg-tealbrand text-white text-xs leading-relaxed px-3.5 py-2.5 shadow-sm"></div>
           </form>
         </div>
       </div>
@@ -370,6 +399,12 @@
       <!-- Mode B: Active Serial Ticket Pass & Bangla SMS Preview (shown after check-in or lookup) -->
       <div id="patientTicketCol" class="hidden space-y-4">
         <div id="myTicketCard" class="bg-navy text-white rounded-2xl shadow-hero overflow-hidden">
+          <!-- Synced Chamber Status & Delay Banner -->
+          <div id="ptChamberNotice" class="px-5 py-2.5 bg-amber-500/20 border-b border-amber-300/25 text-xs text-amber-100 flex items-center justify-between gap-2 flex-wrap">
+            <span id="ptChamberNoticeText" class="font-semibold">Chamber Not Started — Queue countdown paused until Doctor clicks Chamber Live.</span>
+            <span id="ptChamberPingBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">45m Ping Sent</span>
+          </div>
+
           <div class="p-5 sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -377,14 +412,18 @@
                   <span class="text-[11px] font-bold uppercase tracking-wider text-teal-300">My Live Serial Ticket</span>
                   <span id="myTokenStatus" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100">WAITING</span>
                 </div>
-                <div class="flex items-baseline gap-3 mt-2">
+                <div class="flex items-baseline gap-3 mt-2 flex-wrap">
                   <span id="myTokenCode" class="text-4xl sm:text-5xl font-extrabold tracking-tight num-tabular">—</span>
+                  <span id="myTokenBatchPill" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white/10 text-teal-200 border border-white/15 num-tabular">Batch 1 · 6:00–7:00 PM</span>
                 </div>
                 <p id="myTokenMeta" class="text-xs sm:text-sm text-slate-300 mt-1.5"></p>
+                <div class="mt-2 flex items-center gap-2 flex-wrap">
+                  <span id="myTokenBufferBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-200 border border-teal-400/30">Nearby · 15m / 3 turns</span>
+                </div>
               </div>
 
-              <div class="bg-white/10 rounded-xl px-4 py-3 border border-white/15 text-left sm:text-right min-w-[140px]">
-                <div class="text-[11px] text-teal-200 font-medium">Estimated Wait</div>
+              <div class="bg-white/10 rounded-xl px-4 py-3 border border-white/15 text-left sm:text-right min-w-[160px]">
+                <div id="myTokenEtaLabel" class="text-[11px] text-teal-200 font-medium">Estimated Wait</div>
                 <div id="myTokenEta" class="text-2xl sm:text-3xl font-extrabold text-teal-300 num-tabular">—</div>
                 <div id="myTokenAhead" class="text-xs text-slate-200 mt-0.5 num-tabular"></div>
               </div>
@@ -396,10 +435,30 @@
               </div>
             </div>
 
+            <!-- Patient-Side Traffic Snooze Control -->
+            <div id="ptTrafficSnoozeWrap" class="mt-4 rounded-xl bg-white/10 border border-white/15 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="text-xs">
+                <strong class="block text-teal-200 font-bold">Stuck in Dhaka traffic?</strong>
+                <span class="text-slate-300">Yield a few spots safely instead of losing your turn.</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <label for="ptTrafficSnoozeSpots" class="sr-only">Traffic Snooze Spots</label>
+                <select id="ptTrafficSnoozeSpots" class="min-h-[36px] rounded-lg bg-navy text-white border border-white/25 px-2.5 text-xs font-bold">
+                  <option value="3">+3 spots</option>
+                  <option value="4">+4 spots</option>
+                  <option value="5">+5 spots</option>
+                </select>
+                <button id="ptTrafficSnoozeBtn" type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition disabled:opacity-50">Traffic Snooze</button>
+              </div>
+            </div>
+
             <div id="myTicketFooterActions" class="mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
               <button id="switchToTicketDeptBtn" type="button" class="hidden text-teal-300 font-semibold underline hover:text-white">Switch view to my ticket's department</button>
               <span id="myTicketPatientLabel" class="text-slate-200"></span>
-              <button id="clearMyTokenBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold ml-auto transition">← Book Another Serial</button>
+              <div class="flex items-center gap-2 ml-auto flex-wrap">
+                <button id="ptTicketMissedCallBtn" type="button" class="px-3 py-1.5 rounded-lg bg-tealbrand/80 hover:bg-mintbrand text-white font-semibold transition">Missed Call SMS</button>
+                <button id="clearMyTokenBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold transition">← Book Another Serial</button>
+              </div>
             </div>
           </div>
 
@@ -409,16 +468,65 @@
           </div>
         </div>
 
-        <!-- Bangla SMS Turn Alert Preview -->
-        <div class="ui-card p-5">
-          <div class="flex items-center justify-between gap-2 mb-2.5">
+        <!-- 2+ Hr Delay Recovery Banner (Auto-revealed on >= 120 min delay) -->
+        <div id="ptNextDayShiftCard" class="hidden ui-card border-amber-300 bg-amber-50 p-4 sm:p-5 space-y-2.5 fade-in" role="region" aria-label="Doctor Delay Recovery">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">2+ Hour Delay Recovery</span>
+              <h3 class="text-sm sm:text-base font-extrabold text-navy mt-0.5">Avoid waiting at the hospital tonight</h3>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">0.00 BDT Extra Fee</span>
+          </div>
+          <p id="ptNextDayShiftDesc" class="text-xs text-slate-700 leading-relaxed">
+            Doctor is delayed by 2+ hours. You can shift your token to tomorrow's Priority #1 slot with no extra fee.
+          </p>
+          <button id="shiftNextDayBtn" type="button" class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-navy hover:bg-navysoft text-white text-xs sm:text-sm font-bold transition">
+            Shift to Next-Day Priority #1 (No Extra Fee)
+          </button>
+        </div>
+
+        <!-- Bangla Delay Broadcast Notice Card (revealed when doctor delay broadcast > 0) -->
+        <div id="ptDelayBroadcastCard" class="hidden ui-card border-amber-200 bg-white p-4 space-y-2 fade-in">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-800">Doctor Delay / Pre-Chamber Bangla SMS Broadcast</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">All Waiting</span>
+          </div>
+          <div id="ptDelayBroadcastBody" class="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-navy leading-relaxed"></div>
+        </div>
+
+        <!-- 2-Stage Bangla SMS Turn Alert Preview -->
+        <div class="ui-card p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-tealbrand" aria-hidden="true"></span>
-              <h3 class="text-sm font-bold text-navy">Bangla SMS Turn Alert Preview</h3>
+              <h3 class="text-sm font-bold text-navy">2-Stage Bangla SMS Alert Preview</h3>
             </div>
             <span id="smsStatusPill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-softtint text-tealbrand border border-teal-100">~0.35 BDT / SMS</span>
           </div>
-          <div id="smsPreviewBody" class="bg-tealbrand text-white text-sm leading-relaxed rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
+
+          <div class="space-y-2.5">
+            <div class="rounded-xl border border-teal-100 bg-softtint p-3 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-tealbrand">Stage 1 · Departure Alert</span>
+                <span id="smsStage1Badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-tealbrand border border-teal-200">Travel Buffer</span>
+              </div>
+              <div id="smsStage1Body" class="text-xs text-navy leading-relaxed">
+                বাসা থেকে বের হওয়ার এলার্ট এখানে দেখা যাবে।
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-navy">Stage 2 · Final Ready Alert (3 turns before turn)</span>
+                <span id="smsStage2Badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">Standby</span>
+              </div>
+              <div id="smsStage2Body" class="text-xs text-slate-700 leading-relaxed">
+                আপনার আগে ৩ জন থাকলে চূড়ান্ত এলার্ট পাঠানো হবে।
+              </div>
+            </div>
+          </div>
+
+          <div id="smsPreviewBody" class="bg-tealbrand text-white text-xs sm:text-sm leading-relaxed rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
             চলো ডাক্তার দেখাই: টোকেন নিলে আপনার বাংলা এসএমএস প্রিভিউ এখানে দেখা যাবে।
           </div>
         </div>
@@ -514,12 +622,22 @@
                 </div>
               </div>
 
-              <div>
-                <label for="cntPriority" class="block text-xs font-semibold text-slate-700 mb-1">Queue Priority</label>
-                <select id="cntPriority" class="ui-input">
-                  <option value="false">Regular Queue</option>
-                  <option value="true">Priority (Elderly / Pregnant / Urgent)</option>
-                </select>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="cntPriority" class="block text-xs font-semibold text-slate-700 mb-1">Queue Priority (3:1 Rule)</label>
+                  <select id="cntPriority" class="ui-input">
+                    <option value="false">Regular Queue</option>
+                    <option value="true">Priority (Elderly / Pregnant / Urgent)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="cntTravelBuffer" class="block text-xs font-semibold text-slate-700 mb-1">Travel-Buffer Alert</label>
+                  <select id="cntTravelBuffer" class="ui-input">
+                    <option value="nearby">Nearby (15 min / 3 turns)</option>
+                    <option value="medium">Medium (45 min / 8 turns)</option>
+                    <option value="far">Far (90 min / 15 turns)</option>
+                  </select>
+                </div>
               </div>
 
               <button id="cntSubmitBtn" type="submit" class="w-full min-h-[48px] py-3 rounded-xl bg-tealbrand hover:bg-mintbrand text-white font-bold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60">
@@ -528,14 +646,30 @@
             </form>
           </div>
 
+          <!-- Simulated Basic-Phone Missed Call SMS Desk Tool -->
+          <div class="ui-card p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-navy">Missed Call → Live Bangla SMS Simulator</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-softtint text-tealbrand border border-teal-100">Button Phone</span>
+            </div>
+            <div class="flex gap-2">
+              <label for="cntMissedCallInput" class="sr-only">Simulate missed call mobile number</label>
+              <input id="cntMissedCallInput" type="tel" inputmode="tel" placeholder="017XXXXXXXX" class="ui-input !min-h-[38px] text-xs num-tabular flex-1" />
+              <button id="cntMissedCallBtn" type="button" class="min-h-[38px] px-3 rounded-xl bg-navy hover:bg-navysoft text-white text-xs font-bold shrink-0 transition">Send Live SMS</button>
+            </div>
+            <div id="cntMissedCallResult" class="hidden rounded-xl bg-tealbrand text-white text-xs leading-relaxed px-3 py-2"></div>
+          </div>
+
           <!-- Instant Counter Receipt Slip -->
-          <div id="cntLastSlip" class="hidden ui-card border-emerald-200 bg-emerald-50/70 p-4 fade-in">
-            <div class="flex items-center justify-between gap-2 mb-2">
+          <div id="cntLastSlip" class="hidden ui-card border-emerald-200 bg-emerald-50/70 p-4 fade-in space-y-2">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Last Counter Token Issued</span>
               <span id="cntSlipToken" class="text-sm font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-700 text-white num-tabular">—</span>
             </div>
-            <div id="cntSlipMeta" class="text-xs font-semibold text-navy mb-2"></div>
+            <div id="cntSlipMeta" class="text-xs font-semibold text-navy"></div>
+            <div id="cntSlipBatch" class="text-[11px] font-bold text-tealbrand num-tabular"></div>
             <div id="cntSlipSms" class="text-xs bg-white border border-emerald-200 rounded-xl p-2.5 text-slate-700 leading-relaxed"></div>
+            <div id="cntSlipStage2" class="text-[11px] bg-white/80 border border-emerald-100 rounded-xl p-2 text-slate-600 leading-relaxed"></div>
           </div>
         </div>
 
@@ -543,8 +677,11 @@
         <div class="lg:col-span-7 ui-card p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <h3 class="text-base font-extrabold text-navy">Live Queue (<span id="counterDeptTitle">Medicine</span>)</h3>
-              <p class="text-xs text-slate-500">Now Serving: <strong id="cntNowServingInline" class="text-tealbrand num-tabular">—</strong></p>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-base font-extrabold text-navy">Live Queue (<span id="counterDeptTitle">Medicine</span>)</h3>
+                <span id="cntChamberPill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">Not Started</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Now Serving: <strong id="cntNowServingInline" class="text-tealbrand num-tabular">—</strong> · <span id="cntBatchHint" class="num-tabular">Batch 1: 6:00–7:00 PM</span></p>
             </div>
             <div class="w-full sm:w-56">
               <label for="counterSearchInput" class="sr-only">Filter counter queue</label>
@@ -560,7 +697,7 @@
                   <th class="py-2.5 pr-2">#</th>
                   <th class="py-2.5 pr-3">Token</th>
                   <th class="py-2.5 pr-3">Patient</th>
-                  <th class="py-2.5 pr-3">Symptom</th>
+                  <th class="py-2.5 pr-3">Batch &amp; Buffer</th>
                   <th class="py-2.5 pr-3">Source</th>
                   <th class="py-2.5 text-right">Est. Wait</th>
                 </tr>
@@ -636,10 +773,51 @@
             </select>
           </div>
 
+          <!-- Chamber Status Toggle & 45-min Pre-Chamber Ping -->
+          <div class="rounded-xl bg-white/10 border border-white/15 p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-200">Chamber Status</span>
+              <button id="docCheckinPingBtn" type="button" class="min-h-[28px] px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold text-teal-100 transition">45m Pre-Chamber Ping</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Chamber status">
+              <button id="docStatusWaitingBtn" type="button" data-chamber-status="waiting" class="doc-status-btn min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-white transition">Not Started</button>
+              <button id="docStatusLiveBtn" type="button" data-chamber-status="live" class="doc-status-btn min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 hover:bg-white/20 transition">Chamber Live</button>
+              <button id="docStatusDelayedBtn" type="button" data-chamber-status="delayed" class="doc-status-btn min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 hover:bg-white/20 transition">Delayed</button>
+            </div>
+            <p id="docPingStatusText" class="text-[11px] text-slate-300 leading-relaxed">Queue countdown stays paused until you click Chamber Live.</p>
+          </div>
+
+          <!-- 1-Click Doctor Delay Broadcast Controls -->
+          <div class="rounded-xl bg-white/10 border border-white/15 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200">1-Click Doctor Delay Broadcast</span>
+              <button type="button" data-delay-minutes="0" class="delay-broadcast-btn text-[11px] underline text-slate-300 hover:text-white">Reset / On Time</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-delay-reason="Emergency OT" class="delay-reason-chip text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition">Emergency OT</button>
+              <button type="button" data-delay-reason="Dhaka Traffic" class="delay-reason-chip text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition">Dhaka Traffic</button>
+              <button type="button" data-delay-reason="Ward Round" class="delay-reason-chip text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition">Ward Round</button>
+            </div>
+            <div>
+              <label for="docDelayReasonInput" class="sr-only">Delay Reason</label>
+              <input id="docDelayReasonInput" type="text" value="Emergency OT" placeholder="Reason (e.g., Emergency OT, Traffic)..." class="w-full min-h-[34px] rounded-lg bg-navysoft border border-white/20 px-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-300" />
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-delay-minutes="30" class="delay-broadcast-btn min-h-[34px] rounded-lg bg-amber-500/85 hover:bg-amber-500 text-white text-xs font-bold transition">+30m</button>
+              <button type="button" data-delay-minutes="60" class="delay-broadcast-btn min-h-[34px] rounded-lg bg-amber-500/85 hover:bg-amber-500 text-white text-xs font-bold transition">+1 hr</button>
+              <button type="button" data-delay-minutes="120" class="delay-broadcast-btn min-h-[34px] rounded-lg bg-rose-500/90 hover:bg-rose-500 text-white text-xs font-bold transition">+2 hr</button>
+              <button type="button" data-delay-minutes="180" class="delay-broadcast-btn min-h-[34px] rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">+3 hr</button>
+            </div>
+            <div id="docDelayBroadcastPreview" class="hidden rounded-lg bg-navysoft border border-amber-400/30 p-2 text-[11px] text-amber-100 leading-relaxed"></div>
+          </div>
+
           <div class="rounded-xl bg-white/10 border border-white/15 p-4">
             <div class="flex items-center justify-between text-xs text-slate-300">
               <span>Currently Consulting</span>
-              <span id="docConsultTimer" class="font-mono text-teal-300 font-bold num-tabular">00:00</span>
+              <div class="flex items-center gap-2">
+                <span id="docTimerPauseBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/25 text-amber-200">PAUSED</span>
+                <span id="docConsultTimer" class="font-mono text-teal-300 font-bold num-tabular">00:00</span>
+              </div>
             </div>
             <div id="docCurrentToken" class="text-4xl sm:text-5xl font-extrabold mt-1.5 tracking-tight num-tabular">—</div>
             <p id="docCurrentPatient" class="text-sm font-semibold text-white mt-1.5">Ready for next patient</p>
@@ -711,11 +889,11 @@
 
         <div class="ui-card p-4 sm:p-5">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-semibold text-slate-500">B2B2G Net Margin / Pair</span>
+            <span class="text-xs font-semibold text-slate-500">Clinic Gross Margin</span>
             <span id="admMarginTag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Model</span>
           </div>
-          <div id="admMarginVal" class="text-2xl sm:text-3xl font-extrabold text-navy mt-1 num-tabular">~3,000 BDT</div>
-          <div class="text-[11px] text-slate-500 mt-1">Estimated per clinic/pair unit</div>
+          <div id="admMarginVal" class="text-2xl sm:text-3xl font-extrabold text-navy mt-1 num-tabular">2,000 BDT (66.7%)</div>
+          <div class="text-[11px] text-slate-500 mt-1">3,000 BDT/mo fee − 1,000 BDT SMS &amp; cloud</div>
         </div>
       </div>
 
@@ -870,6 +1048,31 @@
       Orthopedics: 'Room 215'
     };
     const DEPT_PREFIX = { Medicine: 'M', Cardiology: 'C', Pediatrics: 'P', Orthopedics: 'O' };
+    const DEPT_BN = {
+      Medicine: 'মেডিসিন',
+      Cardiology: 'কার্ডিওলজি',
+      Pediatrics: 'শিশু বিভাগ',
+      Orthopedics: 'অর্থোপেডিক্স'
+    };
+    const DEPT_SHORT_BN = {
+      Medicine: 'মেডিসিন',
+      Cardiology: 'কার্ডিও',
+      Pediatrics: 'শিশু',
+      Orthopedics: 'অর্থো'
+    };
+    const ROOMS_BN = {
+      Medicine: '২০৪',
+      Cardiology: '৩০২',
+      Pediatrics: '১০৮',
+      Orthopedics: '২১৫'
+    };
+    const BASE_CHAMBER_START_MINUTES = 18 * 60;
+    const BATCH_SIZE = 10;
+    const TRAVEL_BUFFERS = {
+      nearby: { key: 'nearby', label: 'Nearby', labelBn: 'কাছাকাছি', minutes: 15, turns: 3 },
+      medium: { key: 'medium', label: 'Medium', labelBn: 'মাঝারি দূরত্ব', minutes: 45, turns: 8 },
+      far: { key: 'far', label: 'Far', labelBn: 'দূর থেকে', minutes: 90, turns: 15 }
+    };
     const STORAGE_TICKET_KEY = 'cd_active_ticket_v1';
     const STORAGE_STAFF_KEY = 'cd_staff_sessions_v1';
 
@@ -878,15 +1081,31 @@
     let currentDept = 'Medicine';
     let routedDept = 'Medicine';
     let ptDeptAuto = true;
-    let activeTicket = null; // { code, department, patient_name, mobile, sms_preview, sms_status, completed }
+    let activeTicket = null; // { code, department, patient_name, mobile, travel_buffer, sms_preview, sms_stage_1, sms_stage_2, sms_status, shifted_next_day, service_date, last_seen_ahead, custom_sms_banner }
     let lastAnnouncementBn = '';
     let toastTimer = null;
     let usingFallback = false;
     let queueRequestSeq = 0;
     let doctorActionPending = false;
 
+    function createDefaultChambers() {
+      const out = {};
+      Object.keys(DEPT_ROOMS).forEach((d) => {
+        out[d] = {
+          status: 'waiting',
+          base_start_minutes: BASE_CHAMBER_START_MINUTES,
+          delay_minutes: 0,
+          delay_reason: '',
+          consec_reg_served: 0,
+          checkin_ping: { sent: false, sent_at: null, message: '' },
+          last_broadcast_sms: ''
+        };
+      });
+      return out;
+    }
+
     // Cache live queue snapshots & patient metadata so 10s polling preserves symptom/timer
-    let latestQueueData = { now_serving: null, queue: [], waiting_count: 0, done_count: 0, avg_consult_minutes: 8 };
+    let latestQueueData = { now_serving: null, queue: [], waiting_count: 0, done_count: 0, avg_consult_minutes: 8, countdown_paused: true, chamber: createDefaultChambers().Medicine };
     let latestAdminData = null;
     const servedDetailsCache = {};
     const consultStartTimes = {};
@@ -894,32 +1113,184 @@
     // Local demo fallback state (activates automatically if the Node.js server is offline or opened via file://)
     const fallbackState = {
       seq: { Medicine: 3, Cardiology: 2, Pediatrics: 2, Orthopedics: 1 },
-      doneCount: { Medicine: 1, Cardiology: 0, Pediatrics: 1, Orthopedics: 0 },
+      doneCount: { Medicine: 0, Cardiology: 0, Pediatrics: 0, Orthopedics: 0 },
+      chambers: createDefaultChambers(),
       nowServing: {
-        Medicine: { token_code: 'M-001', patient_name: 'Karim Mia', mobile: '01711000001', symptom: 'Fever & weakness', source: 'counter' },
-        Cardiology: { token_code: 'C-001', patient_name: 'Salma Begum', mobile: '01811000002', symptom: 'Blood pressure', source: 'web' },
-        Pediatrics: { token_code: 'P-001', patient_name: 'Baby Ayaan', mobile: '01911000003', symptom: 'Shishu jor', source: 'web' },
+        Medicine: null,
+        Cardiology: null,
+        Pediatrics: null,
         Orthopedics: null
       },
       queues: {
         Medicine: [
-          { token_code: 'M-002', patient_name: 'Rahim Uddin', mobile: '01712345678', symptom: 'Jor', priority: false, source: 'web' },
-          { token_code: 'M-003', patient_name: 'Hasina Akter', mobile: '01812345679', symptom: 'Weakness', priority: true, source: 'counter' }
+          { token_code: 'M-001', token_number: 1, queue_rank: 1, patient_name: 'Karim Mia', mobile: '01711000001', symptom: 'Fever & weakness', priority: false, travel_buffer: 'nearby', source: 'counter' },
+          { token_code: 'M-002', token_number: 2, queue_rank: 2, patient_name: 'Rahim Uddin', mobile: '01712345678', symptom: 'Jor ar kashi', priority: false, travel_buffer: 'medium', source: 'web' },
+          { token_code: 'M-003', token_number: 3, queue_rank: 3, patient_name: 'Hasina Akter', mobile: '01812345679', symptom: 'Weakness', priority: true, travel_buffer: 'nearby', source: 'counter' }
         ],
         Cardiology: [
-          { token_code: 'C-002', patient_name: 'Rafiqul Islam', mobile: '01755512345', symptom: 'Buk byatha', priority: true, source: 'web' }
+          { token_code: 'C-001', token_number: 1, queue_rank: 1, patient_name: 'Salma Begum', mobile: '01811000002', symptom: 'Blood pressure', priority: false, travel_buffer: 'nearby', source: 'web' },
+          { token_code: 'C-002', token_number: 2, queue_rank: 2, patient_name: 'Rafiqul Islam', mobile: '01755512345', symptom: 'Buk byatha', priority: true, travel_buffer: 'far', source: 'web' }
         ],
         Pediatrics: [
-          { token_code: 'P-002', patient_name: 'Nusrat Jahan', mobile: '01612340000', symptom: 'Shishu jor', priority: false, source: 'web' }
+          { token_code: 'P-001', token_number: 1, queue_rank: 1, patient_name: 'Baby Ayaan', mobile: '01911000003', symptom: 'Shishu jor', priority: false, travel_buffer: 'nearby', source: 'web' },
+          { token_code: 'P-002', token_number: 2, queue_rank: 2, patient_name: 'Nusrat Jahan', mobile: '01612340000', symptom: 'Shishu jor', priority: false, travel_buffer: 'medium', source: 'web' }
         ],
         Orthopedics: [
-          { token_code: 'O-001', patient_name: 'Kamal Hossain', mobile: '01512349999', symptom: 'Knee pain', priority: false, source: 'counter' }
+          { token_code: 'O-001', token_number: 1, queue_rank: 1, patient_name: 'Kamal Hossain', mobile: '01512349999', symptom: 'Knee pain', priority: false, travel_buffer: 'nearby', source: 'counter' }
         ]
       },
+      nextDayTokens: [],
       smsLogs: [
-        { time: new Date().toISOString(), token_code: 'M-001', department: 'Medicine', mobile: '01711000001', message: 'চলো ডাক্তার দেখাই: আপনার সিরিয়াল M-001 (Medicine, রুম 204)।', status: 'preview_only', cost_bdt: 0.35 }
+        { time: new Date().toISOString(), token_code: 'M-001', department: 'Medicine', mobile: '01711000001', message: 'চলো ডাক্তার: M-001 (মেডিসিন রুম ২০৪), আগে ০ জন, অপেক্ষা ০ মি।', status: 'preview_only', cost_bdt: 0.35 }
       ]
     };
+
+    function toBanglaDigits(val) {
+      const digits = '০১২৩৪৫৬৭৮৯';
+      return String(val).replace(/[0-9]/g, (d) => digits[Number(d)]);
+    }
+
+    function normalizeTravelBuffer(raw) {
+      const k = String(raw || 'nearby').trim().toLowerCase();
+      return TRAVEL_BUFFERS[k] ? k : 'nearby';
+    }
+
+    function getNextDhakaDate(baseDateStr) {
+      const base = baseDateStr || getDhakaDate();
+      const dt = new Date(base + 'T12:00:00Z');
+      dt.setUTCDate(dt.getUTCDate() + 1);
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function formatClock12(totalMinutes) {
+      const norm = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+      const h24 = Math.floor(norm / 60);
+      const m = norm % 60;
+      const suffix = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return h12 + ':' + String(m).padStart(2, '0') + ' ' + suffix;
+    }
+
+    function computeBatchSlot(serialSlot, chamber) {
+      const pos = Math.max(1, Number(serialSlot) || 1);
+      const batchNumber = Math.floor((pos - 1) / BATCH_SIZE) + 1;
+      const rangeStart = (batchNumber - 1) * BATCH_SIZE + 1;
+      const rangeEnd = batchNumber * BATCH_SIZE;
+      const baseStart = Number(chamber && chamber.base_start_minutes) || BASE_CHAMBER_START_MINUTES;
+      const delay = Math.max(0, Number(chamber && chamber.delay_minutes) || 0);
+      const startMin = baseStart + (batchNumber - 1) * 60 + delay;
+      const endMin = startMin + 60;
+      const startAmPm = startMin % 1440 >= 720 ? 'PM' : 'AM';
+      const endAmPm = endMin % 1440 >= 720 ? 'PM' : 'AM';
+      const windowLabel = startAmPm === endAmPm
+        ? (formatClock12(startMin).replace(/ (AM|PM)$/, '') + '–' + formatClock12(endMin))
+        : (formatClock12(startMin) + '–' + formatClock12(endMin));
+      return {
+        batch_number: batchNumber,
+        range_label: 'Serial ' + rangeStart + '–' + rangeEnd,
+        time_window: windowLabel,
+        label: 'Batch ' + batchNumber + ' (' + windowLabel + ')',
+        delayed: delay > 0
+      };
+    }
+
+    function formatDelayBn(delayMinutes) {
+      const mins = Math.max(0, Number(delayMinutes) || 0);
+      if (!mins) return 'সময়মতো';
+      if (mins < 60) return toBanglaDigits(mins) + ' মিনিট';
+      const hrs = mins / 60;
+      return Number.isInteger(hrs)
+        ? (toBanglaDigits(hrs) + ' ঘণ্টা')
+        : (toBanglaDigits(Math.floor(hrs)) + ' ঘণ্টা ' + toBanglaDigits(mins % 60) + ' মিনিট');
+    }
+
+    function formatDelayShortEn(delayMinutes) {
+      const mins = Math.max(0, Number(delayMinutes) || 0);
+      if (!mins) return 'On Time';
+      if (mins < 60) return '+' + mins + ' min';
+      const hrs = mins / 60;
+      return '+' + (Number.isInteger(hrs) ? hrs : hrs.toFixed(1)) + ' hr';
+    }
+
+    function compactBatchWindow(batchSlot) {
+      return String((batchSlot && batchSlot.time_window) || '6–7PM')
+        .replace(/:00/g, '')
+        .replace(/\s+(AM|PM)$/i, '$1');
+    }
+
+    function fitSms65(text) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (clean.length <= 65) return clean;
+      return clean.slice(0, 64).trimEnd() + '।';
+    }
+
+    function computeSmsCostBdt(text) {
+      const len = String(text || '').length;
+      const segments = len <= 70 ? 1 : Math.ceil(len / 67);
+      return Math.round(segments * 0.35 * 100) / 100;
+    }
+
+    function buildOrderedWaiting(waitingRows, consecRegServed = 0) {
+      const rankSort = (a, b) => (Number(a.queue_rank) || 0) - (Number(b.queue_rank) || 0);
+      const nextDay = waitingRows.filter((r) => Boolean(r.next_day_priority)).sort(rankSort);
+      const reg = waitingRows.filter((r) => !Boolean(r.next_day_priority) && !Boolean(r.priority)).sort(rankSort);
+      const prio = waitingRows.filter((r) => !Boolean(r.next_day_priority) && Boolean(r.priority)).sort(rankSort);
+
+      const ordered = nextDay.slice();
+      let regStreak = Math.max(0, Number(consecRegServed) || 0);
+      let ri = 0;
+      let pi = 0;
+      while (ri < reg.length || pi < prio.length) {
+        if (ri < reg.length && (regStreak < 3 || pi >= prio.length)) {
+          ordered.push(reg[ri++]);
+          regStreak++;
+        } else if (pi < prio.length) {
+          ordered.push(prio[pi++]);
+          regStreak = 0;
+        }
+      }
+      return ordered;
+    }
+
+    function buildPatientSmsSet({ tokenCode, department, ahead, waitMin, shiftedWaitMin, batchSlot, travelBuffer, chamber }) {
+      const buf = TRAVEL_BUFFERS[normalizeTravelBuffer(travelBuffer)];
+      const deptShort = DEPT_SHORT_BN[department] || department;
+      const roomBn = ROOMS_BN[department] || '';
+      const win = compactBatchWindow(batchSlot);
+      const delayMin = Math.max(0, Number(chamber && chamber.delay_minutes) || 0);
+      const leaveTrigger = Math.max(0, ahead - buf.turns);
+
+      const stage1 = ahead <= buf.turns
+        ? fitSms65('Stage 1: ' + tokenCode + ' রুম ' + roomBn + ' (' + win + '), এখনই বাসা থেকে বের হন!')
+        : fitSms65('Stage 1: ' + tokenCode + ' রুম ' + roomBn + ', ' + toBanglaDigits(leaveTrigger) + ' জন পর ' + toBanglaDigits(buf.minutes) + 'মি আগে বের হন।');
+
+      const stage2 = ahead <= 3
+        ? fitSms65('Stage 2: ' + tokenCode + ' রুম ' + roomBn + ' — আর ' + toBanglaDigits(ahead) + ' জন, চেম্বারে আসুন!')
+        : fitSms65('Stage 2: ' + tokenCode + ' রুম ' + roomBn + ' — আগে ৩ জন থাকলে চেম্বারে আসুন।');
+
+      let checkinPreview;
+      if (ahead <= buf.turns) {
+        checkinPreview = fitSms65('চলো ডাক্তার: ' + tokenCode + ' (' + deptShort + ' ' + roomBn + '), আগে ' + toBanglaDigits(ahead) + ' জন, এখনই বের হন।');
+      } else if (buf.key !== 'nearby') {
+        checkinPreview = stage1;
+      } else {
+        const delaySuffix = delayMin > 0 ? (' (' + formatDelayBn(delayMin) + ' দেরি)') : '';
+        checkinPreview = fitSms65('চলো ডাক্তার: ' + tokenCode + ' (' + deptShort + ' ' + roomBn + ', ' + win + ')' + delaySuffix + ', ~' + toBanglaDigits(shiftedWaitMin) + 'মি।');
+      }
+
+      return { sms_stage_1: stage1, sms_stage_2: stage2, sms_preview: checkinPreview };
+    }
+
+    function buildDelayBroadcastSms(department, chamber) {
+      const deptShort = DEPT_SHORT_BN[department] || department;
+      const roomBn = ROOMS_BN[department] || '';
+      const delayMin = Math.max(0, Number(chamber && chamber.delay_minutes) || 0);
+      if (!delayMin) {
+        return fitSms65('চলো ডাক্তার: ' + deptShort + ' রুম ' + roomBn + ' এখন নির্ধারিত সময়ে চলছে।');
+      }
+      const win = compactBatchWindow(computeBatchSlot(1, chamber));
+      return fitSms65('দেরি এলার্ট: ' + deptShort + ' রুম ' + roomBn + ' ' + formatDelayBn(delayMin) + ' দেরি, নতুন ব্যাচ ' + win + '।');
+    }
 
     function getDhakaDate() {
       try {
@@ -1028,7 +1399,10 @@
         const parsed = JSON.parse(raw);
         if (parsed && parsed.date === getDhakaDate() && parsed.ticket && parsed.ticket.code) {
           activeTicket = parsed.ticket;
-          if (activeTicket.sms_preview) el('smsPreviewBody').textContent = activeTicket.sms_preview;
+          const banner = activeTicket.custom_sms_banner || activeTicket.sms_preview;
+          if (banner) el('smsPreviewBody').textContent = banner;
+          if (activeTicket.sms_stage_1) el('smsStage1Body').textContent = activeTicket.sms_stage_1;
+          if (activeTicket.sms_stage_2) el('smsStage2Body').textContent = activeTicket.sms_stage_2;
           if (activeTicket.sms_status) el('smsStatusPill').textContent = activeTicket.sms_status + ' · ~0.35 BDT';
         } else {
           localStorage.removeItem(STORAGE_TICKET_KEY);
@@ -1055,7 +1429,23 @@
 
     function localFallbackApi(payload) {
       const action = payload.action;
-      const dept = payload.department || 'Medicine';
+      const dept = DEPT_ROOMS[payload.department] ? payload.department : 'Medicine';
+      const chamber = fallbackState.chambers[dept];
+
+      function pushFallbackSms(tokenCode, mobile, rawMsg, status = 'preview_only') {
+        const msg = fitSms65(rawMsg);
+        const cost = computeSmsCostBdt(msg);
+        fallbackState.smsLogs.unshift({
+          time: new Date().toISOString(),
+          token_code: tokenCode,
+          department: dept,
+          mobile,
+          message: msg,
+          status,
+          cost_bdt: cost
+        });
+        return msg;
+      }
 
       if (action === 'login') {
         const staffId = (payload.staff_id || '').trim();
@@ -1080,86 +1470,316 @@
         if (!payload.patient_name || !payload.mobile) {
           return { ok: false, error: 'Patient name and mobile number are required' };
         }
-        fallbackState.seq[dept] = (fallbackState.seq[dept] || 0) + 1;
-        const code = (DEPT_PREFIX[dept] || 'T') + '-' + String(fallbackState.seq[dept]).padStart(3, '0');
+        const n = (fallbackState.seq[dept] = (fallbackState.seq[dept] || 0) + 1);
+        const code = (DEPT_PREFIX[dept] || 'T') + '-' + String(n).padStart(3, '0');
         const q = fallbackState.queues[dept] || (fallbackState.queues[dept] = []);
+        const travelBuffer = normalizeTravelBuffer(payload.travel_buffer);
         const item = {
           token_code: code,
+          token_number: n,
+          queue_rank: n,
           patient_name: payload.patient_name || 'Walk-in Patient',
           mobile: payload.mobile || '01700000000',
           symptom: payload.symptom || 'General',
           priority: Boolean(payload.priority),
+          travel_buffer: travelBuffer,
           source: payload.source || 'web'
         };
-        if (item.priority) {
-          const lastPrioIdx = q.reduce((acc, row, idx) => (row.priority ? idx : acc), -1);
-          q.splice(lastPrioIdx + 1, 0, item);
-        } else {
-          q.push(item);
-        }
-        const pos = q.findIndex(x => x.token_code === code);
+        q.push(item);
+
+        const ordered = buildOrderedWaiting(q, chamber.consec_reg_served);
+        const pos = ordered.findIndex(x => x.token_code === code);
         const hasServing = fallbackState.nowServing[dept] ? 1 : 0;
-        const ahead = pos + hasServing;
+        const ahead = Math.max(0, pos) + hasServing;
         const waitMin = ahead * 8;
-        const smsText = 'চলো ডাক্তার দেখাই: ' + item.patient_name + ', আপনার টোকেন ' + code + ' (' + dept + ', ' + (DEPT_ROOMS[dept] || 'OPD') + ')। আপনার আগে ' + ahead + ' জন, আনুমানিক অপেক্ষা ~' + waitMin + ' মিনিট।';
-        fallbackState.smsLogs.unshift({
-          time: new Date().toISOString(),
+        const shiftedWait = waitMin + (Number(chamber.delay_minutes) || 0);
+        const doneCount = fallbackState.doneCount[dept] || 0;
+        const batchSlot = computeBatchSlot(doneCount + ahead + 1, chamber);
+        const smsSet = buildPatientSmsSet({
+          patientName: item.patient_name,
+          tokenCode: code,
+          department: dept,
+          ahead,
+          waitMin,
+          shiftedWaitMin: shiftedWait,
+          batchSlot,
+          travelBuffer,
+          chamber
+        });
+        pushFallbackSms(code, item.mobile, smsSet.sms_preview, 'preview_only');
+        return {
+          ok: true,
           token_code: code,
           department: dept,
-          mobile: item.mobile,
-          message: smsText,
-          status: 'preview_only',
-          cost_bdt: 0.35
-        });
-        return { ok: true, token_code: code, department: dept, people_ahead: ahead, wait_minutes: waitMin, sms_preview: smsText, sms_status: 'preview_only' };
+          travel_buffer: travelBuffer,
+          people_ahead: ahead,
+          wait_minutes: waitMin,
+          shifted_eta_minutes: shiftedWait,
+          batch_slot: batchSlot,
+          sms_stage_1: smsSet.sms_stage_1,
+          sms_stage_2: smsSet.sms_stage_2,
+          sms_preview: smsSet.sms_preview,
+          sms_status: 'preview_only',
+          chamber
+        };
       }
 
       if (action === 'queue') {
         const q = fallbackState.queues[dept] || [];
+        const ordered = buildOrderedWaiting(q, chamber.consec_reg_served);
         const hasServing = fallbackState.nowServing[dept] ? 1 : 0;
+        const doneCount = fallbackState.doneCount[dept] || 0;
+        const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
         return {
           ok: true,
           department: dept,
+          chamber,
+          countdown_paused: chamber.status !== 'live',
           now_serving: fallbackState.nowServing[dept] || null,
-          waiting_count: q.length,
-          done_count: fallbackState.doneCount[dept] || 0,
+          waiting_count: ordered.length,
+          done_count: doneCount,
           avg_consult_minutes: 8,
-          queue: q.map((item, idx) => ({
-            position: idx + 1,
-            token_code: item.token_code,
-            patient_name: item.patient_name,
-            mobile: item.mobile,
-            symptom: item.symptom,
-            source: item.source,
-            priority: item.priority,
-            est_wait_minutes: (idx + hasServing) * 8
-          }))
+          next_day_eligible: delayMin >= 120,
+          queue: ordered.map((item, idx) => {
+            const ahead = idx + hasServing;
+            const waitMin = ahead * 8;
+            const shiftedWait = waitMin + delayMin;
+            const travelBuffer = normalizeTravelBuffer(item.travel_buffer);
+            const batchSlot = computeBatchSlot(doneCount + ahead + 1, chamber);
+            const smsSet = buildPatientSmsSet({
+              patientName: item.patient_name,
+              tokenCode: item.token_code,
+              department: dept,
+              ahead,
+              waitMin,
+              shiftedWaitMin: shiftedWait,
+              batchSlot,
+              travelBuffer,
+              chamber
+            });
+            return {
+              position: idx + 1,
+              ahead_count: ahead,
+              token_code: item.token_code,
+              patient_name: item.patient_name,
+              mobile: item.mobile,
+              symptom: item.symptom,
+              source: item.source,
+              priority: Boolean(item.priority),
+              travel_buffer: travelBuffer,
+              est_wait_minutes: waitMin,
+              shifted_eta_minutes: shiftedWait,
+              batch_slot: batchSlot,
+              sms_stage_1: smsSet.sms_stage_1,
+              sms_stage_2: smsSet.sms_stage_2,
+              sms_preview: smsSet.sms_preview
+            };
+          })
         };
+      }
+
+      if (action === 'doctor_chamber_status') {
+        const reqStatus = String(payload.status || 'waiting').trim().toLowerCase();
+        chamber.status = ['waiting', 'live', 'delayed'].includes(reqStatus) ? reqStatus : 'waiting';
+        if (chamber.status === 'delayed' && (Number(chamber.delay_minutes) || 0) === 0) {
+          chamber.delay_minutes = Math.max(0, Number(payload.delay_minutes) || 30);
+        }
+        if (payload.delay_reason !== undefined) {
+          chamber.delay_reason = String(payload.delay_reason || '').trim();
+        }
+        return { ok: true, action, department: dept, chamber };
+      }
+
+      if (action === 'doctor_checkin_ping') {
+        const win1 = compactBatchWindow(computeBatchSlot(1, chamber));
+        const deptShort = DEPT_SHORT_BN[dept] || dept;
+        const msg = pushFallbackSms((DEPT_PREFIX[dept] || 'G') + '-PING', 'ALL-WAITING', '৪৫মি চেক-ইন পিং: ' + deptShort + ' রুম ' + (ROOMS_BN[dept] || '') + ', ১ম ব্যাচ ' + win1 + '।', 'broadcast_ping');
+        chamber.checkin_ping = { sent: true, sent_at: new Date().toISOString(), message: msg };
+        return { ok: true, action, department: dept, ping_message: msg, chamber };
+      }
+
+      if (action === 'doctor_delay_broadcast') {
+        const delayMins = Math.max(0, Math.min(360, Number(payload.delay_minutes) || 0));
+        chamber.delay_minutes = delayMins;
+        chamber.delay_reason = delayMins > 0 ? String(payload.delay_reason || '').trim() : '';
+        chamber.status = delayMins > 0 ? 'delayed' : 'waiting';
+        const msg = buildDelayBroadcastSms(dept, chamber);
+        chamber.last_broadcast_sms = delayMins > 0 ? msg : '';
+        const q = fallbackState.queues[dept] || [];
+        if (delayMins > 0) {
+          pushFallbackSms((DEPT_PREFIX[dept] || 'G') + '-DLY(' + q.length + ')', q.length ? (q.length + ' waiting patients') : 'ALL-WAITING', msg, 'delay_broadcast');
+        }
+        return { ok: true, action, department: dept, broadcast_sms: msg, notified_count: q.length, chamber };
       }
 
       if (action === 'doctor_next') {
         const prev = fallbackState.nowServing[dept];
         if (prev) fallbackState.doneCount[dept] = (fallbackState.doneCount[dept] || 0) + 1;
         const q = fallbackState.queues[dept] || [];
-        const next = q.shift() || null;
+        const ordered = buildOrderedWaiting(q, chamber.consec_reg_served);
+        const next = ordered[0] || null;
+        if (next) {
+          const idxInQ = q.findIndex(x => x.token_code === next.token_code);
+          if (idxInQ >= 0) q.splice(idxInQ, 1);
+          if (!next.next_day_priority) {
+            chamber.consec_reg_served = !next.priority ? Math.min(3, (chamber.consec_reg_served || 0) + 1) : 0;
+          }
+        }
+        chamber.status = 'live';
         fallbackState.nowServing[dept] = next;
+
+        const doneNow = fallbackState.doneCount[dept] || 0;
+        const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
+        const postOrdered = buildOrderedWaiting(q, chamber.consec_reg_served);
+        const autoSmsTriggered = [];
+        postOrdered.forEach((tok, i) => {
+          const aheadCount = i + (next ? 1 : 0);
+          const bufKey = normalizeTravelBuffer(tok.travel_buffer);
+          const buf = TRAVEL_BUFFERS[bufKey];
+          const batchSlot = computeBatchSlot(doneNow + aheadCount + 1, chamber);
+          const smsSet = buildPatientSmsSet({
+            tokenCode: tok.token_code,
+            department: dept,
+            ahead: aheadCount,
+            waitMin: aheadCount * 8,
+            shiftedWaitMin: aheadCount * 8 + delayMin,
+            batchSlot,
+            travelBuffer: bufKey,
+            chamber
+          });
+          if ((bufKey === 'medium' || bufKey === 'far') && aheadCount === buf.turns && !tok.stage1_sms_sent) {
+            tok.stage1_sms_sent = true;
+            pushFallbackSms(tok.token_code, tok.mobile, smsSet.sms_stage_1, 'auto_stage1_sms');
+            autoSmsTriggered.push({ token_code: tok.token_code, stage: 'stage1', ahead_count: aheadCount });
+          }
+          if (aheadCount === 3 && !tok.stage2_sms_sent) {
+            tok.stage2_sms_sent = true;
+            pushFallbackSms(tok.token_code, tok.mobile, smsSet.sms_stage_2, 'auto_stage2_sms');
+            autoSmsTriggered.push({ token_code: tok.token_code, stage: 'stage2', ahead_count: aheadCount });
+          }
+        });
+
         const ann = next ? ('টোকেন নম্বর ' + next.token_code + ', ' + next.patient_name + ', অনুগ্রহ করে ' + (DEPT_ROOMS[dept] || 'রুম') + '-এ আসুন।') : 'এই মুহূর্তে আর কোনো রোগী অপেক্ষায় নেই।';
-        return { ok: true, action: 'doctor_next', completed: prev ? prev.token_code : null, snoozed: null, now_serving: next, announcement_bn: ann, waiting_left: q.length };
+        return { ok: true, action: 'doctor_next', completed: prev ? prev.token_code : null, snoozed: null, chamber, auto_sms_triggered: autoSmsTriggered, now_serving: next, announcement_bn: ann, waiting_left: q.length };
       }
 
       if (action === 'doctor_snooze') {
         const cur = fallbackState.nowServing[dept];
         const q = fallbackState.queues[dept] || [];
         if (cur) {
-          const snoozedItem = Object.assign({}, cur, { priority: false });
-          const insertAt = Math.min(3, q.length);
-          q.splice(insertAt, 0, snoozedItem);
-          const next = q.shift() || null;
+          const ordered = buildOrderedWaiting(q, chamber.consec_reg_served);
+          const next = ordered[0] || null;
+          const remReg = q
+            .filter(r => !r.priority && !r.next_day_priority && (!next || r.token_code !== next.token_code))
+            .sort((a, b) => (Number(a.queue_rank) || 0) - (Number(b.queue_rank) || 0));
+          const target = remReg[2] || remReg[remReg.length - 1] || null;
+          const afterTarget = remReg[3] || null;
+          const newRank = target
+            ? (afterTarget && Number(afterTarget.queue_rank) > Number(target.queue_rank) ? (Number(target.queue_rank) + Number(afterTarget.queue_rank)) / 2 : Number(target.queue_rank) + 0.5)
+            : Number((next && next.queue_rank) || cur.queue_rank || 1) + 0.5;
+          const snoozedItem = Object.assign({}, cur, { priority: false, next_day_priority: false, queue_rank: newRank });
+          q.push(snoozedItem);
+          if (next) {
+            const idxInQ = q.findIndex(x => x.token_code === next.token_code);
+            if (idxInQ >= 0) q.splice(idxInQ, 1);
+            if (!next.next_day_priority) {
+              chamber.consec_reg_served = !next.priority ? Math.min(3, (chamber.consec_reg_served || 0) + 1) : 0;
+            }
+          }
           fallbackState.nowServing[dept] = next;
           const ann = next ? ('টোকেন নম্বর ' + next.token_code + ', ' + next.patient_name + ', অনুগ্রহ করে ' + (DEPT_ROOMS[dept] || 'রুম') + '-এ আসুন।') : 'অপেক্ষমাণ তালিকা খালি।';
-          return { ok: true, action: 'doctor_snooze', completed: null, snoozed: cur.token_code, now_serving: next, announcement_bn: ann, waiting_left: q.length };
+          return { ok: true, action: 'doctor_snooze', completed: null, snoozed: cur.token_code, chamber, now_serving: next, announcement_bn: ann, waiting_left: q.length };
         }
-        return { ok: true, action: 'doctor_snooze', completed: null, snoozed: null, now_serving: null, announcement_bn: 'কোনো সক্রিয় টোকেন নেই।', waiting_left: q.length };
+        return { ok: true, action: 'doctor_snooze', completed: null, snoozed: null, chamber, now_serving: null, announcement_bn: 'কোনো সক্রিয় টোকেন নেই।', waiting_left: q.length };
+      }
+
+      if (action === 'patient_snooze') {
+        const q = fallbackState.queues[dept] || [];
+        const code = String(payload.token_code || '').trim().toUpperCase();
+        const spots = Math.min(5, Math.max(3, Number(payload.spots) || 3));
+        const ordered = buildOrderedWaiting(q, chamber.consec_reg_served);
+        const curIdx = ordered.findIndex(r => String(r.token_code).toUpperCase() === code);
+        if (curIdx < 0) return { ok: false, error: 'Waiting token not found in ' + dept };
+        const targetToken = ordered[curIdx];
+        const remaining = ordered.filter((_, i) => i !== curIdx);
+        if (remaining.length > 0) {
+          const destAfterIdx = Math.min(remaining.length - 1, curIdx + spots - 1);
+          const afterItem = remaining[destAfterIdx];
+          const nextItem = remaining[destAfterIdx + 1] || null;
+          const baseRank = Number(afterItem.queue_rank) || destAfterIdx + 1;
+          const nextRank = nextItem && Number(nextItem.queue_rank) > baseRank
+            ? (baseRank + Number(nextItem.queue_rank)) / 2
+            : baseRank + 0.5;
+          targetToken.priority = false;
+          targetToken.next_day_priority = false;
+          targetToken.queue_rank = Math.max(baseRank + 0.05, nextRank);
+        }
+        const updatedOrdered = buildOrderedWaiting(q, chamber.consec_reg_served);
+        const newIdx = updatedOrdered.findIndex(r => r.token_code === targetToken.token_code);
+        const hasServing = fallbackState.nowServing[dept] ? 1 : 0;
+        const ahead = Math.max(0, newIdx) + hasServing;
+        const shiftedWait = ahead * 8 + (Number(chamber.delay_minutes) || 0);
+        const batchSlot = computeBatchSlot((fallbackState.doneCount[dept] || 0) + ahead + 1, chamber);
+        const win = compactBatchWindow(batchSlot);
+        const msg = pushFallbackSms(targetToken.token_code, targetToken.mobile, 'স্নুজ +' + toBanglaDigits(spots) + ': ' + targetToken.token_code + ' (' + (ROOMS_BN[dept] || '') + '), ' + win + ', আগে ' + toBanglaDigits(ahead) + ' জন।', 'traffic_snooze_sms');
+        return { ok: true, token_code: targetToken.token_code, department: dept, snoozed_spots: spots, people_ahead: ahead, shifted_eta_minutes: shiftedWait, batch_slot: batchSlot, sms_preview: msg };
+      }
+
+      if (action === 'missed_call_status') {
+        const mob = normalizeMobile(payload.mobile);
+        if (!/^01\d{9}$/.test(mob)) return { ok: false, error: 'Enter a valid 11-digit mobile number for missed call SMS' };
+        let found = null;
+        Object.keys(DEPT_ROOMS).forEach((d) => {
+          if (found) return;
+          const ch = fallbackState.chambers[d];
+          const ns = fallbackState.nowServing[d];
+          if (ns && normalizeMobile(ns.mobile) === mob) {
+            found = { dept: d, item: ns, serving: true, ahead: 0, ch, done: fallbackState.doneCount[d] || 0 };
+            return;
+          }
+          const ordered = buildOrderedWaiting(fallbackState.queues[d] || [], ch.consec_reg_served);
+          const idx = ordered.findIndex(x => normalizeMobile(x.mobile) === mob);
+          if (idx >= 0) {
+            const ahead = idx + (ns ? 1 : 0);
+            found = { dept: d, item: ordered[idx], serving: false, ahead, ch, done: fallbackState.doneCount[d] || 0 };
+          }
+        });
+        if (!found) {
+          const shifted = (fallbackState.nextDayTokens || []).find(t => normalizeMobile(t.mobile) === mob);
+          if (shifted) {
+            const msg = fitSms65('মিসড কল: ' + shifted.token_code + ' কাল ' + shifted.service_date.slice(5) + ' Priority #1, ৬-৭PM।');
+            fallbackState.smsLogs.unshift({ time: new Date().toISOString(), token_code: shifted.token_code, department: shifted.department, mobile: mob, message: msg, status: 'missed_call_sms', cost_bdt: computeSmsCostBdt(msg) });
+            return { ok: true, found: true, sms_preview: msg, token: shifted };
+          }
+          return { ok: true, found: false, sms_preview: fitSms65('মিসড কল: আজ (' + mob + ') কোনো সক্রিয় সিরিয়াল নেই।') };
+        }
+        const shiftedWait = found.ahead * 8 + (Number(found.ch.delay_minutes) || 0);
+        const batch = computeBatchSlot(found.done + found.ahead + 1, found.ch);
+        const win = compactBatchWindow(batch);
+        const delayTag = found.ch.delay_minutes > 0 ? ' দেরি' : '';
+        const msg = found.serving
+          ? fitSms65('মিসড কল: ' + found.item.token_code + ' (' + (ROOMS_BN[found.dept] || '') + ') — এখনই আপনার পালা, রুমে যান!')
+          : fitSms65('মিসড কল: ' + found.item.token_code + ' (' + (ROOMS_BN[found.dept] || '') + ')' + delayTag + ', ' + win + ', আগে ' + toBanglaDigits(found.ahead) + ' জন।');
+        fallbackState.smsLogs.unshift({ time: new Date().toISOString(), token_code: found.item.token_code, department: found.dept, mobile: mob, message: msg, status: 'missed_call_sms', cost_bdt: computeSmsCostBdt(msg) });
+        return { ok: true, found: true, sms_preview: msg, token: Object.assign({ department: found.dept, batch_slot: batch, people_ahead: found.ahead, shifted_eta_minutes: shiftedWait }, found.item) };
+      }
+
+      if (action === 'shift_next_day') {
+        if ((Number(chamber.delay_minutes) || 0) < 120) {
+          return { ok: false, error: 'Next-Day Priority #1 shift requires 2+ hours of doctor delay.' };
+        }
+        const q = fallbackState.queues[dept] || [];
+        const code = String(payload.token_code || '').trim().toUpperCase();
+        const idx = q.findIndex(r => String(r.token_code).toUpperCase() === code || normalizeMobile(r.mobile) === normalizeMobile(payload.mobile));
+        if (idx < 0) return { ok: false, error: 'Waiting token not found to shift.' };
+        const [removed] = q.splice(idx, 1);
+        const tomorrow = getNextDhakaDate();
+        const nextCount = (fallbackState.nextDayTokens || []).filter(t => t.department === dept).length + 1;
+        const newCode = (DEPT_PREFIX[dept] || 'G') + '-' + String(nextCount).padStart(3, '0');
+        const nextRow = Object.assign({}, removed, { token_code: newCode, service_date: tomorrow, department: dept, priority: true, next_day_priority: true, fee_bdt: 0 });
+        fallbackState.nextDayTokens.push(nextRow);
+        const msg = pushFallbackSms(newCode, removed.mobile, 'Next-Day Priority #1: ' + newCode + ' (' + (ROOMS_BN[dept] || '') + ') কাল ' + tomorrow.slice(5) + ', ৬-৭PM (ফি ০টাকা)।', 'next_day_priority');
+        return { ok: true, shifted_from: removed.token_code, new_token_code: newCode, service_date: tomorrow, department: dept, batch_window: '6:00–7:00 PM', fee_bdt: 0, sms_preview: msg };
       }
 
       if (action === 'dashboard') {
@@ -1177,13 +1797,15 @@
           fallbackState.queues[d].forEach(x => { if (x.source === 'web' || x.source === 'qr') webCount++; });
           if (fallbackState.nowServing[d] && (fallbackState.nowServing[d].source === 'web' || fallbackState.nowServing[d].source === 'qr')) webCount++;
         });
+        const totalSmsCost = fallbackState.smsLogs.reduce((sum, l) => sum + (Number(l.cost_bdt) || computeSmsCostBdt(l.message)), 0);
         return {
           ok: true,
           total_tokens: total,
           waiting,
           served,
           qr_reduction_pct: total ? Math.round((webCount / total) * 100) : 0,
-          sms_cost_bdt: Number((fallbackState.smsLogs.length * 0.35).toFixed(2)),
+          sms_cost_bdt: Number(totalSmsCost.toFixed(2)),
+          clinic_gross_margin: '2,000 BDT (66.7%)',
           b2b2g_margin: null,
           tokens_by_department: byDept,
           sms_audit_log: fallbackState.smsLogs
@@ -1290,16 +1912,48 @@
       refreshQueue();
     }
 
+    function getChamberBadgeText(chamber) {
+      const ch = chamber || { status: 'waiting', delay_minutes: 0 };
+      if (ch.status === 'live') {
+        return ch.delay_minutes > 0 ? ('Chamber Live (' + formatDelayShortEn(ch.delay_minutes) + ' shift)') : 'Chamber Live';
+      }
+      if (ch.status === 'delayed') {
+        return 'Delayed ' + formatDelayShortEn(ch.delay_minutes || 30);
+      }
+      return 'Not Started';
+    }
+
+    function applyTravelBufferSelection(key) {
+      const chosen = normalizeTravelBuffer(key);
+      el('ptTravelBuffer').value = chosen;
+      document.querySelectorAll('.travel-buffer-btn').forEach((btn) => {
+        const active = btn.dataset.travelBuffer === chosen;
+        btn.className = active
+          ? 'travel-buffer-btn text-left p-2.5 rounded-xl border-2 border-tealbrand bg-tealbrand text-white transition'
+          : 'travel-buffer-btn text-left p-2.5 rounded-xl border border-slate-200 bg-white text-navy hover:border-teal-300 transition';
+        const sub = btn.querySelectorAll('div')[1];
+        if (sub) {
+          sub.className = active ? 'text-[11px] opacity-90 num-tabular mt-0.5' : 'text-[11px] text-slate-500 num-tabular mt-0.5';
+        }
+      });
+    }
+
     function renderPatientTicketPanel(data) {
       const queue = Array.isArray(data.queue) ? data.queue : [];
       const nowObj = data.now_serving || null;
       const nowCode = getTokenLabel(nowObj);
       const waitCount = data.waiting_count != null ? data.waiting_count : queue.length;
+      const doneCount = data.done_count != null ? data.done_count : 0;
       const avgMin = data.avg_consult_minutes != null ? data.avg_consult_minutes : 8;
+      const chamber = data.chamber || { status: 'waiting', delay_minutes: 0, delay_reason: '', checkin_ping: { sent: false }, last_broadcast_sms: '' };
+      const paused = chamber.status !== 'live';
+      const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
 
+      const formBatch = computeBatchSlot(doneCount + waitCount + (nowCode ? 1 : 0) + 1, chamber);
+      el('ptFormBatchHint').textContent = formBatch.label + (delayMin > 0 ? (' · ' + formatDelayShortEn(delayMin)) : '');
       el('patientFormLiveSummary').textContent = 'Now Serving: ' + (nowCode || '—') + ' · ' + waitCount + ' waiting';
-      el('nowServingInline').textContent = nowCode || '—';
-      el('patientRoomWaitSummary').textContent = waitCount + ' waiting · ~' + avgMin + ' min/patient';
+      el('nowServingInline').textContent = nowCode || (paused ? 'Paused (Waiting)' : '—');
+      el('patientRoomWaitSummary').textContent = waitCount + ' waiting · ~' + avgMin + ' min/patient' + (delayMin > 0 ? (' · ' + formatDelayShortEn(delayMin) + ' delay') : '');
 
       const formCol = el('patientFormCol');
       const ticketCol = el('patientTicketCol');
@@ -1317,12 +1971,66 @@
 
       el('myTicketPatientLabel').textContent = activeTicket.patient_name ? ('Patient: ' + activeTicket.patient_name) : '';
 
+      // Special view for patients who accepted Tomorrow Priority #1 shift
+      if (activeTicket.shifted_next_day) {
+        el('switchToTicketDeptBtn').classList.add('hidden');
+        el('ptTrafficSnoozeWrap').classList.add('hidden');
+        el('ptNextDayShiftCard').classList.add('hidden');
+        el('ptDelayBroadcastCard').classList.add('hidden');
+        el('ptChamberNotice').className = 'px-5 py-2.5 bg-emerald-500/20 border-b border-emerald-300/25 text-xs text-emerald-100 flex items-center justify-between gap-2 flex-wrap';
+        el('ptChamberNoticeText').textContent = 'Shifted to Tomorrow Priority #1 (' + (activeTicket.service_date || getNextDhakaDate()) + ') · Zero Extra Fee.';
+        el('ptChamberPingBadge').classList.add('hidden');
+        el('myTokenCode').textContent = activeTicket.code;
+        el('myTokenStatus').textContent = 'NEXT-DAY PRIORITY #1';
+        el('myTokenStatus').className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-200';
+        el('myTokenBatchPill').textContent = 'Batch 1 · 6:00–7:00 PM (Tomorrow)';
+        el('myTokenMeta').textContent = (activeTicket.department || currentDept) + ' · ' + (DEPT_ROOMS[activeTicket.department || currentDept] || 'OPD') + ' · No Extra Fee';
+        el('myTokenBufferBadge').textContent = TRAVEL_BUFFERS[normalizeTravelBuffer(activeTicket.travel_buffer)].label + ' Buffer';
+        el('myTokenEtaLabel').textContent = 'Confirmed Schedule';
+        el('myTokenEta').textContent = 'Priority #1';
+        el('myTokenAhead').textContent = 'Tomorrow (' + (activeTicket.service_date || getNextDhakaDate()) + ')';
+        el('myTokenProgressBar').style.width = '100%';
+        if (activeTicket.sms_preview) el('smsPreviewBody').textContent = activeTicket.sms_preview;
+        el('smsStage1Badge').textContent = 'Confirmed';
+        el('smsStage1Body').textContent = activeTicket.sms_preview || 'Next-Day Priority #1 confirmed.';
+        el('smsStage2Badge').textContent = 'Tomorrow';
+        el('smsStage2Body').textContent = 'আগামীকাল সন্ধ্যা ৬:০০–৭:০০ টায় প্রথম ব্যাচে প্রাধান্য পাবেন।';
+        return;
+      }
+
+      const pingSent = Boolean(chamber.checkin_ping && chamber.checkin_ping.sent);
+      el('ptChamberPingBadge').classList.toggle('hidden', !pingSent);
+      if (chamber.status === 'live') {
+        el('ptChamberNotice').className = 'px-5 py-2.5 bg-emerald-500/20 border-b border-emerald-300/25 text-xs text-emerald-100 flex items-center justify-between gap-2 flex-wrap';
+        el('ptChamberNoticeText').textContent = delayMin > 0
+          ? ('Chamber Live · Shifted ' + formatDelayShortEn(delayMin) + (chamber.delay_reason ? (' (' + chamber.delay_reason + ')') : ''))
+          : 'Chamber Live · Queue countdown running in real time.';
+      } else if (chamber.status === 'delayed') {
+        el('ptChamberNotice').className = 'px-5 py-2.5 bg-rose-500/25 border-b border-rose-300/30 text-xs text-rose-100 flex items-center justify-between gap-2 flex-wrap';
+        el('ptChamberNoticeText').textContent = 'Doctor Delayed ' + formatDelayShortEn(delayMin) + (chamber.delay_reason ? (' (' + chamber.delay_reason + ')') : '') + ' · Countdown paused & batches shifted.';
+      } else {
+        el('ptChamberNotice').className = 'px-5 py-2.5 bg-amber-500/20 border-b border-amber-300/25 text-xs text-amber-100 flex items-center justify-between gap-2 flex-wrap';
+        el('ptChamberNoticeText').textContent = 'Not Started / Waiting for Doctor · Live queue countdown paused until Chamber Live.';
+      }
+
+      const showBroadcast = delayMin > 0 || Boolean(chamber.last_broadcast_sms) || pingSent;
+      const broadcastTxt = chamber.last_broadcast_sms || (pingSent && chamber.checkin_ping.message) || '';
+      el('ptDelayBroadcastCard').classList.toggle('hidden', !showBroadcast || !broadcastTxt);
+      if (broadcastTxt) el('ptDelayBroadcastBody').textContent = broadcastTxt;
+
+      const bufInfo = TRAVEL_BUFFERS[normalizeTravelBuffer(activeTicket.travel_buffer)];
+      el('myTokenBufferBadge').textContent = bufInfo.label + ' · ' + bufInfo.minutes + 'm / ' + bufInfo.turns + ' turns';
+
       // If viewing a different department than the patient's booked ticket
       if (activeTicket.department && activeTicket.department !== currentDept) {
+        el('ptTrafficSnoozeWrap').classList.add('hidden');
+        el('ptNextDayShiftCard').classList.add('hidden');
         el('myTokenCode').textContent = activeTicket.code;
         el('myTokenStatus').textContent = activeTicket.department.toUpperCase();
         el('myTokenStatus').className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-200';
+        el('myTokenBatchPill').textContent = 'Switch Dept';
         el('myTokenMeta').textContent = activeTicket.department + ' · ' + (DEPT_ROOMS[activeTicket.department] || 'OPD');
+        el('myTokenEtaLabel').textContent = 'Estimated Wait';
         el('myTokenEta').textContent = 'Booked';
         el('myTokenAhead').textContent = 'Viewing ' + currentDept + ' right now';
         el('myTokenProgressBar').style.width = '35%';
@@ -1334,55 +2042,127 @@
       el('switchToTicketDeptBtn').classList.add('hidden');
 
       if (nowCode && nowCode === activeTicket.code) {
+        activeTicket.custom_sms_banner = null;
+        activeTicket.last_seen_ahead = 0;
+        saveActiveTicket(activeTicket);
+        el('ptTrafficSnoozeWrap').classList.add('hidden');
+        el('ptNextDayShiftCard').classList.add('hidden');
         el('myTokenCode').textContent = nowCode;
         el('myTokenStatus').textContent = 'YOUR TURN NOW!';
         el('myTokenStatus').className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-200';
+        el('myTokenBatchPill').textContent = (nowObj && nowObj.batch_slot && nowObj.batch_slot.label) || 'Active Now';
         el('myTokenMeta').textContent = currentDept + ' · ' + (DEPT_ROOMS[currentDept] || 'OPD') + ' · Please enter doctor room';
+        el('myTokenEtaLabel').textContent = 'Current Turn';
         el('myTokenEta').textContent = '0 min';
         el('myTokenAhead').textContent = 'Currently serving';
         el('myTokenProgressBar').style.width = '100%';
+        el('smsStage1Badge').textContent = 'Arrived';
+        el('smsStage2Badge').textContent = 'TURN NOW';
+        el('smsPreviewBody').textContent = fitSms65('চলো ডাক্তার: ' + nowCode + ' (' + (ROOMS_BN[currentDept] || '') + ') — এখনই আপনার পালা, রুমে আসুন!');
         return;
       }
 
       const myTok = queue.find(t => getTokenLabel(t) === activeTicket.code);
       if (myTok) {
-        activeTicket.seenInQueue = true;
-        saveActiveTicket(activeTicket);
         const pos = myTok.position != null ? myTok.position : 1;
-        const ahead = Math.max(0, pos - 1 + (nowCode ? 1 : 0));
-        const eta = myTok.est_wait_minutes != null ? myTok.est_wait_minutes : (ahead * avgMin);
+        const ahead = myTok.ahead_count != null ? myTok.ahead_count : Math.max(0, pos - 1 + (nowCode ? 1 : 0));
+        if (activeTicket.last_seen_ahead != null && activeTicket.last_seen_ahead !== ahead) {
+          activeTicket.custom_sms_banner = null;
+        }
+        activeTicket.last_seen_ahead = ahead;
+        activeTicket.seenInQueue = true;
+        if (myTok.travel_buffer) activeTicket.travel_buffer = myTok.travel_buffer;
+        if (myTok.sms_stage_1) activeTicket.sms_stage_1 = myTok.sms_stage_1;
+        if (myTok.sms_stage_2) activeTicket.sms_stage_2 = myTok.sms_stage_2;
+        if (myTok.sms_preview) activeTicket.sms_preview = myTok.sms_preview;
+        saveActiveTicket(activeTicket);
+
+        const queueEta = myTok.est_wait_minutes != null ? myTok.est_wait_minutes : (ahead * avgMin);
+        const shiftedEta = myTok.shifted_eta_minutes != null ? myTok.shifted_eta_minutes : (queueEta + delayMin);
+        const batchSlot = myTok.batch_slot || computeBatchSlot(doneCount + ahead + 1, chamber);
         const totalSpan = Math.max(queue.length + 1, 4);
-        const pct = Math.min(92, Math.max(12, Math.round(((totalSpan - pos + 1) / totalSpan) * 100)));
+        const pct = paused ? 10 : Math.min(92, Math.max(12, Math.round(((totalSpan - pos + 1) / totalSpan) * 100)));
+
+        el('ptTrafficSnoozeWrap').classList.remove('hidden');
+        el('ptNextDayShiftCard').classList.toggle('hidden', delayMin < 120);
+        if (delayMin >= 120) {
+          el('ptNextDayShiftDesc').textContent = 'Doctor delayed ' + formatDelayShortEn(delayMin) + (chamber.delay_reason ? (' (' + chamber.delay_reason + ')') : '') + '. Shift ' + activeTicket.code + ' to tomorrow\'s Priority #1 slot with 0.00 BDT extra fee.';
+        }
 
         el('myTokenCode').textContent = activeTicket.code;
-        el('myTokenStatus').textContent = myTok.priority ? 'PRIORITY' : 'WAITING';
+        el('myTokenStatus').textContent = myTok.priority ? 'PRIORITY (3:1)' : 'WAITING';
         el('myTokenStatus').className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + (
           myTok.priority ? 'bg-amber-400/25 text-amber-200' : 'bg-sky-400/20 text-sky-200'
         );
+        el('myTokenBatchPill').textContent = batchSlot.label + (delayMin > 0 ? ' (Shifted)' : '');
         el('myTokenMeta').textContent = currentDept + ' · ' + (DEPT_ROOMS[currentDept] || 'OPD') + (myTok.patient_name ? ' · ' + myTok.patient_name : '');
-        el('myTokenEta').textContent = '~' + eta + ' min';
-        el('myTokenAhead').textContent = ahead + ' ahead in line';
+
+        if (paused) {
+          el('myTokenEtaLabel').textContent = delayMin > 0 ? 'Shifted Window (Paused)' : 'Countdown Paused';
+          el('myTokenEta').textContent = delayMin > 0 ? ('~' + shiftedEta + 'm') : 'Paused';
+          el('myTokenAhead').textContent = '#' + pos + ' in queue · starts once live';
+        } else {
+          el('myTokenEtaLabel').textContent = delayMin > 0 ? 'Shifted Wait Estimate' : 'Estimated Wait';
+          el('myTokenEta').textContent = '~' + shiftedEta + ' min';
+          el('myTokenAhead').textContent = ahead + ' ahead in line';
+        }
         el('myTokenProgressBar').style.width = pct + '%';
+
+        const bufTurns = TRAVEL_BUFFERS[normalizeTravelBuffer(myTok.travel_buffer || activeTicket.travel_buffer)].turns;
+        el('smsStage1Badge').textContent = ahead <= bufTurns ? 'LEAVE HOME NOW!' : ('Trigger: ' + bufTurns + ' turns');
+        el('smsStage1Badge').className = ahead <= bufTurns
+          ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white'
+          : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-tealbrand border border-teal-200';
+        if (myTok.sms_stage_1) el('smsStage1Body').textContent = myTok.sms_stage_1;
+
+        el('smsStage2Badge').textContent = ahead <= 3 ? 'READY AT DOOR!' : 'At 3 turns';
+        el('smsStage2Badge').className = ahead <= 3
+          ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white'
+          : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200';
+        if (myTok.sms_stage_2) el('smsStage2Body').textContent = myTok.sms_stage_2;
+        const previewTxt = activeTicket.custom_sms_banner || myTok.sms_preview;
+        if (previewTxt) el('smsPreviewBody').textContent = previewTxt;
       } else {
+        activeTicket.custom_sms_banner = null;
+        activeTicket.last_seen_ahead = null;
+        saveActiveTicket(activeTicket);
+        el('ptTrafficSnoozeWrap').classList.add('hidden');
+        el('ptNextDayShiftCard').classList.add('hidden');
         // Not currently in serving or waiting list
         el('myTokenCode').textContent = activeTicket.code;
         el('myTokenStatus').textContent = 'SERVED / DONE';
         el('myTokenStatus').className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200';
+        el('myTokenBatchPill').textContent = 'Completed';
         el('myTokenMeta').textContent = currentDept + ' · ' + (DEPT_ROOMS[currentDept] || 'OPD') + ' · Consultation completed or cleared';
+        el('myTokenEtaLabel').textContent = 'Status';
         el('myTokenEta').textContent = 'Done';
         el('myTokenAhead').textContent = 'No longer waiting';
         el('myTokenProgressBar').style.width = '100%';
+        el('smsPreviewBody').textContent = fitSms65('চলো ডাক্তার: ' + activeTicket.code + ' পরামর্শ সম্পন্ন হয়েছে।');
       }
     }
 
     function renderCounterQueue(data) {
       const queue = Array.isArray(data.queue) ? data.queue : [];
       const avgMin = data.avg_consult_minutes != null ? data.avg_consult_minutes : 8;
-      const nowCode = getTokenLabel(data.now_serving);
+      const doneCount = data.done_count != null ? data.done_count : 0;
+      const nowObj = data.now_serving || null;
+      const nowCode = getTokenLabel(nowObj);
+      const chamber = data.chamber || { status: 'waiting', delay_minutes: 0 };
+      const paused = chamber.status !== 'live';
+      const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
       const qTerm = (el('counterSearchInput').value || '').trim().toLowerCase();
 
       el('counterDeptTitle').textContent = currentDept;
-      el('cntNowServingInline').textContent = nowCode || 'IDLE';
+      el('cntNowServingInline').textContent = nowCode || (paused ? 'PAUSED' : 'IDLE');
+      el('cntChamberPill').textContent = getChamberBadgeText(chamber);
+      el('cntChamberPill').className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + (
+        chamber.status === 'live' ? 'bg-emerald-100 text-emerald-800' :
+        chamber.status === 'delayed' ? 'bg-rose-100 text-rose-800' :
+        'bg-amber-100 text-amber-800'
+      );
+      const slot1 = computeBatchSlot(1, chamber);
+      el('cntBatchHint').textContent = slot1.label + (delayMin > 0 ? (' · Shifted ' + formatDelayShortEn(delayMin)) : '');
 
       const filtered = qTerm
         ? queue.filter(t => [t.token_code, t.patient_name, t.mobile, t.symptom].some(v => String(v || '').toLowerCase().includes(qTerm)))
@@ -1394,15 +2174,18 @@
         const mob = escapeHtml(t.mobile || '');
         const sym = escapeHtml(t.symptom || '—');
         const src = escapeHtml((t.source || 'web').toUpperCase());
-        const eta = t.est_wait_minutes != null ? t.est_wait_minutes : ((idx + 1) * avgMin);
+        const bufInfo = TRAVEL_BUFFERS[normalizeTravelBuffer(t.travel_buffer)];
+        const batch = t.batch_slot || computeBatchSlot(doneCount + (nowCode ? 1 : 0) + idx + 1, chamber);
+        const eta = t.shifted_eta_minutes != null ? t.shifted_eta_minutes : (((idx + (nowCode ? 1 : 0)) * avgMin) + delayMin);
+        const etaText = paused ? ('~' + eta + 'm (Paused)') : ('~' + eta + ' min');
         const prioBadge = t.priority ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">PRIORITY</span>' : '';
         return '<tr class="hover:bg-softtint/60 transition">' +
           '<td class="py-2.5 pr-2 text-slate-500 num-tabular">' + (t.position != null ? t.position : idx + 1) + '</td>' +
           '<td class="py-2.5 pr-3 font-extrabold text-navy num-tabular whitespace-nowrap">' + code + prioBadge + '</td>' +
-          '<td class="py-2.5 pr-3"><div class="font-semibold text-navy">' + name + '</div>' + (mob ? '<div class="text-xs text-slate-500 num-tabular">' + mob + '</div>' : '') + '</td>' +
-          '<td class="py-2.5 pr-3 text-xs text-slate-600">' + sym + '</td>' +
+          '<td class="py-2.5 pr-3"><div class="font-semibold text-navy">' + name + '</div><div class="text-[11px] text-slate-500 num-tabular">' + mob + (sym !== '—' ? (' · ' + sym) : '') + '</div></td>' +
+          '<td class="py-2.5 pr-3 text-xs"><div class="font-semibold text-tealbrand num-tabular">' + escapeHtml(batch.time_window) + '</div><div class="text-[11px] text-slate-500">' + escapeHtml(bufInfo.label) + ' (' + bufInfo.minutes + 'm)</div></td>' +
           '<td class="py-2.5 pr-3"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">' + src + '</span></td>' +
-          '<td class="py-2.5 text-right font-bold text-tealbrand num-tabular whitespace-nowrap">~' + eta + ' min</td>' +
+          '<td class="py-2.5 text-right font-bold text-tealbrand num-tabular whitespace-nowrap">' + etaText + '</td>' +
         '</tr>';
       }).join('') || '<tr><td colspan="6" class="py-8 text-center text-slate-400 text-xs sm:text-sm">' + (qTerm ? 'No matching tokens found.' : ('No waiting tokens in ' + escapeHtml(currentDept) + '.')) + '</td></tr>';
 
@@ -1412,7 +2195,10 @@
         const mob = escapeHtml(t.mobile || '');
         const sym = escapeHtml(t.symptom || '');
         const src = escapeHtml((t.source || 'web').toUpperCase());
-        const eta = t.est_wait_minutes != null ? t.est_wait_minutes : ((idx + 1) * avgMin);
+        const bufInfo = TRAVEL_BUFFERS[normalizeTravelBuffer(t.travel_buffer)];
+        const batch = t.batch_slot || computeBatchSlot(doneCount + (nowCode ? 1 : 0) + idx + 1, chamber);
+        const eta = t.shifted_eta_minutes != null ? t.shifted_eta_minutes : (((idx + (nowCode ? 1 : 0)) * avgMin) + delayMin);
+        const etaText = paused ? ('~' + eta + 'm (Paused)') : ('~' + eta + ' min');
         const prioBadge = t.priority ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">PRIORITY</span>' : '';
         return '<div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">' +
           '<div class="flex items-center justify-between gap-2">' +
@@ -1420,13 +2206,13 @@
               '<span class="text-xs font-bold text-slate-500 num-tabular">#' + (t.position != null ? t.position : idx + 1) + '</span>' +
               '<strong class="text-sm font-extrabold text-navy num-tabular">' + code + '</strong>' + prioBadge +
             '</div>' +
-            '<span class="text-xs font-bold text-tealbrand num-tabular">~' + eta + ' min</span>' +
+            '<span class="text-xs font-bold text-tealbrand num-tabular">' + etaText + '</span>' +
           '</div>' +
           '<div class="flex items-center justify-between gap-2 text-xs">' +
             '<span class="font-semibold text-navy">' + name + (mob ? ' · <span class="text-slate-500 num-tabular">' + mob + '</span>' : '') + '</span>' +
             '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">' + src + '</span>' +
           '</div>' +
-          (sym ? '<div class="text-[11px] text-slate-600">Symptom: ' + sym + '</div>' : '') +
+          '<div class="text-[11px] text-slate-600 flex flex-wrap gap-x-2"><span>' + escapeHtml(batch.label) + '</span><span>· ' + escapeHtml(bufInfo.label) + ' (' + bufInfo.minutes + 'm)</span>' + (sym ? ('<span>· ' + sym + '</span>') : '') + '</div>' +
         '</div>';
       }).join('') || '<div class="py-8 text-center text-slate-400 text-xs">' + (qTerm ? 'No matching tokens found.' : ('No waiting tokens in ' + escapeHtml(currentDept) + '.')) + '</div>';
     }
@@ -1438,12 +2224,52 @@
       const doneCount = data.done_count != null ? data.done_count : 0;
       const nowObj = data.now_serving || null;
       const nowCode = getTokenLabel(nowObj);
+      const chamber = data.chamber || { status: 'waiting', delay_minutes: 0, delay_reason: '', checkin_ping: { sent: false }, last_broadcast_sms: '' };
+      const paused = chamber.status !== 'live';
+      const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
       const qTerm = (el('docSearchInput').value || '').trim().toLowerCase();
 
       el('docDeptTitle').textContent = currentDept;
       el('docWaitingBadge').textContent = waitCount + ' waiting';
       el('docDoneBadge').textContent = doneCount + ' done today';
       el('docRoomHeader').textContent = currentDept + ' · ' + (DEPT_ROOMS[currentDept] || 'OPD');
+
+      // Chamber Status segmented toggle styles
+      document.querySelectorAll('.doc-status-btn').forEach((b) => {
+        const s = b.dataset.chamberStatus;
+        const active = s === chamber.status;
+        if (active && s === 'live') {
+          b.className = 'doc-status-btn min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500 text-white transition';
+        } else if (active && s === 'delayed') {
+          b.className = 'doc-status-btn min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500 text-white transition';
+        } else if (active) {
+          b.className = 'doc-status-btn min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-white transition';
+        } else {
+          b.className = 'doc-status-btn min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 hover:bg-white/20 transition';
+        }
+      });
+
+      const pingSent = Boolean(chamber.checkin_ping && chamber.checkin_ping.sent);
+      el('docCheckinPingBtn').textContent = pingSent ? '45m Ping Sent ✓' : '45m Pre-Chamber Ping';
+      if (chamber.status === 'live') {
+        el('docPingStatusText').textContent = 'Chamber is LIVE — queue countdown active.' + (delayMin > 0 ? (' Delay shift: ' + formatDelayShortEn(delayMin)) : '');
+        el('docTimerPauseBadge').classList.add('hidden');
+      } else if (chamber.status === 'delayed') {
+        el('docPingStatusText').textContent = 'Delayed ' + formatDelayShortEn(delayMin) + (chamber.delay_reason ? (' (' + chamber.delay_reason + ')') : '') + ' · Queue countdown paused until Chamber Live.';
+        el('docTimerPauseBadge').textContent = 'DELAYED';
+        el('docTimerPauseBadge').classList.remove('hidden');
+      } else {
+        el('docPingStatusText').textContent = pingSent ? (chamber.checkin_ping.message || '45-min pre-chamber check-in ping confirmed.') : 'Queue countdown stays paused until you click Chamber Live.';
+        el('docTimerPauseBadge').textContent = 'PAUSED';
+        el('docTimerPauseBadge').classList.remove('hidden');
+      }
+
+      if (chamber.last_broadcast_sms) {
+        el('docDelayBroadcastPreview').textContent = chamber.last_broadcast_sms;
+        el('docDelayBroadcastPreview').classList.remove('hidden');
+      } else {
+        el('docDelayBroadcastPreview').classList.add('hidden');
+      }
 
       if (nowCode) {
         cacheTokenDetails(nowObj);
@@ -1459,7 +2285,7 @@
         el('docSnoozeBtn').disabled = doctorActionPending;
       } else {
         el('docCurrentToken').textContent = 'IDLE';
-        el('docCurrentPatient').textContent = 'Ready for next patient';
+        el('docCurrentPatient').textContent = paused ? 'Waiting for Doctor to start Chamber Live' : 'Ready for next patient';
         el('docCurrentDetails').textContent = 'Click "Complete & Call Next" to call the next patient';
         el('docConsultTimer').textContent = '00:00';
         el('docSnoozeBtn').disabled = true;
@@ -1475,8 +2301,10 @@
         const sym = escapeHtml(t.symptom || '');
         const mob = escapeHtml(t.mobile || '');
         const src = escapeHtml((t.source || 'web').toUpperCase());
-        const eta = t.est_wait_minutes != null ? t.est_wait_minutes : ((idx + 1) * avgMin);
-        const prioBadge = t.priority ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">PRIORITY</span>' : '';
+        const bufInfo = TRAVEL_BUFFERS[normalizeTravelBuffer(t.travel_buffer)];
+        const batch = t.batch_slot || computeBatchSlot(doneCount + (nowCode ? 1 : 0) + idx + 1, chamber);
+        const eta = t.shifted_eta_minutes != null ? t.shifted_eta_minutes : (((idx + (nowCode ? 1 : 0)) * avgMin) + delayMin);
+        const prioBadge = t.priority ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">PRIORITY 3:1</span>' : '';
         return '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:border-teal-200 transition">' +
           '<div class="min-w-0">' +
             '<div class="flex items-center gap-2 flex-wrap">' +
@@ -1484,19 +2312,23 @@
               '<strong class="text-sm font-extrabold text-navy num-tabular">' + code + '</strong>' +
               '<span class="text-sm font-semibold text-navy truncate">' + name + '</span>' +
               prioBadge +
+              '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-tealbrand">' + escapeHtml(bufInfo.label) + ' · ' + bufInfo.minutes + 'm</span>' +
               '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">' + src + '</span>' +
             '</div>' +
             '<div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">' +
+              '<span class="font-semibold text-tealbrand num-tabular">' + escapeHtml(batch.label) + '</span>' +
               (sym ? '<span>Symptom: <strong class="text-slate-700 font-medium">' + sym + '</strong></span>' : '') +
               (mob ? '<span class="num-tabular">' + mob + '</span>' : '') +
             '</div>' +
           '</div>' +
-          '<div class="font-extrabold text-tealbrand text-sm num-tabular shrink-0 sm:text-right">~' + eta + ' min</div>' +
+          '<div class="font-extrabold text-tealbrand text-sm num-tabular shrink-0 sm:text-right">' + (paused ? ('~' + eta + 'm (Paused)') : ('~' + eta + ' min')) + '</div>' +
         '</div>';
       }).join('') || '<div class="text-center text-xs sm:text-sm text-slate-400 py-8">' + (qTerm ? 'No matching patients in queue.' : ('Queue empty for ' + escapeHtml(currentDept) + '.')) + '</div>';
     }
 
     function updateConsultTimer() {
+      const ch = latestQueueData && latestQueueData.chamber;
+      if (!ch || ch.status !== 'live') return;
       const tok = el('docCurrentToken').textContent;
       if (!tok || tok === '—' || tok === 'IDLE' || !consultStartTimes[tok]) return;
       const secs = Math.max(0, Math.floor((Date.now() - consultStartTimes[tok]) / 1000));
@@ -1520,11 +2352,19 @@
       const waitCount = data.waiting_count != null ? data.waiting_count : queue.length;
       const doneCount = data.done_count != null ? data.done_count : 0;
       const avgMin = data.avg_consult_minutes != null ? data.avg_consult_minutes : 8;
+      const ch = data.chamber || { status: 'waiting', delay_minutes: 0 };
+
+      el('statChamberBadge').textContent = getChamberBadgeText(ch);
+      el('statChamberBadge').className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ' + (
+        ch.status === 'live' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+        ch.status === 'delayed' ? 'bg-rose-50 border-rose-200 text-rose-800' :
+        'bg-amber-50 border-amber-200 text-amber-800'
+      );
 
       el('statWaiting').textContent = 'Waiting: ' + waitCount;
       el('statDone').textContent = 'Served: ' + doneCount;
       el('statAvgConsult').textContent = 'Avg Consult: ' + avgMin + ' min';
-      el('statNowServingTop').textContent = 'Now Serving: ' + (nowCode || '—');
+      el('statNowServingTop').textContent = 'Now Serving: ' + (nowCode || (ch.status === 'live' ? '—' : 'Paused'));
 
       renderPatientTicketPanel(data);
       renderCounterQueue(data);
@@ -1544,11 +2384,11 @@
       el('admQrBar').style.width = qrPct + '%';
       el('admSmsCost').textContent = Number(a.sms_cost_bdt != null ? a.sms_cost_bdt : 0).toFixed(2);
 
-      if (a.b2b2g_margin != null) {
-        el('admMarginVal').textContent = String(a.b2b2g_margin);
-        el('admMarginTag').textContent = 'Live';
+      if (a.clinic_gross_margin != null || a.b2b2g_margin != null) {
+        el('admMarginVal').textContent = String(a.clinic_gross_margin || a.b2b2g_margin);
+        el('admMarginTag').textContent = 'Model';
       } else {
-        el('admMarginVal').textContent = '~3,000 BDT';
+        el('admMarginVal').textContent = '2,000 BDT (66.7%)';
         el('admMarginTag').textContent = 'Model';
       }
 
@@ -1795,6 +2635,10 @@
       el('cntSymptom').value = b.dataset.cntSymptom;
     }));
 
+    document.querySelectorAll('.travel-buffer-btn').forEach(b => b.addEventListener('click', () => {
+      applyTravelBufferSelection(b.dataset.travelBuffer);
+    }));
+
     // Patient Web Check-in -> /api/cholo-daktar issue_token
     el('patientCheckinForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1803,6 +2647,7 @@
 
       const name = el('ptName').value.trim();
       const mobile = normalizeMobile(el('ptPhone').value);
+      const travelBuffer = normalizeTravelBuffer(el('ptTravelBuffer').value);
       if (!name) {
         errBox.textContent = 'Please enter the patient name.';
         errBox.classList.remove('hidden');
@@ -1827,6 +2672,7 @@
           mobile,
           symptom: el('ptSymptom').value.trim() || 'General checkup',
           priority: el('ptPriority').checked || el('aiUrgencyBadge').textContent === 'EMERGENCY',
+          travel_buffer: travelBuffer,
           source: 'web'
         });
         if (res.ok === false) throw new Error(res.error || res.message || 'Could not issue token');
@@ -1834,6 +2680,8 @@
         const smsPreview = res.sms_preview || '';
         const smsStatus = res.sms_status || 'preview_only';
         if (smsPreview) el('smsPreviewBody').textContent = smsPreview;
+        if (res.sms_stage_1) el('smsStage1Body').textContent = res.sms_stage_1;
+        if (res.sms_stage_2) el('smsStage2Body').textContent = res.sms_stage_2;
         el('smsStatusPill').textContent = smsStatus + ' · ~0.35 BDT';
 
         saveActiveTicket({
@@ -1841,8 +2689,13 @@
           department: routedDept,
           patient_name: name,
           mobile,
+          travel_buffer: res.travel_buffer || travelBuffer,
           sms_preview: smsPreview,
+          sms_stage_1: res.sms_stage_1 || '',
+          sms_stage_2: res.sms_stage_2 || '',
           sms_status: smsStatus,
+          last_seen_ahead: res.people_ahead != null ? res.people_ahead : null,
+          custom_sms_banner: null,
           seenInQueue: true
         });
 
@@ -1853,6 +2706,7 @@
         el('ptName').value = '';
         el('ptSymptom').value = '';
         el('ptPriority').checked = false;
+        applyTravelBufferSelection('nearby');
         ptDeptAuto = true;
         routeSymptomLocal();
 
@@ -1864,6 +2718,111 @@
         showToast(err.message);
       } finally {
         setButtonBusy(btn, false, 'Issuing Token...', 'Get Live Serial Token');
+      }
+    });
+
+    async function runMissedCallSms(mobileRaw, resultBoxId, btnEl) {
+      const mobile = normalizeMobile(mobileRaw);
+      if (!isValidBdMobile(mobile)) {
+        showToast('Enter a valid 11-digit mobile number for Missed Call SMS.');
+        return;
+      }
+      if (btnEl) setButtonBusy(btnEl, true, 'Sending...', btnEl.dataset.defaultLabel || 'Missed Call SMS');
+      try {
+        const res = await cdApi({ action: 'missed_call_status', mobile });
+        if (res.ok === false) {
+          showToast(res.error || 'Could not simulate missed call SMS.');
+          return;
+        }
+        const msg = res.sms_preview || 'No active token found.';
+        if (resultBoxId && el(resultBoxId)) {
+          el(resultBoxId).textContent = msg;
+          el(resultBoxId).classList.remove('hidden');
+        }
+        el('smsPreviewBody').textContent = msg;
+        if (activeTicket && activeTicket.code) {
+          activeTicket.custom_sms_banner = msg;
+          saveActiveTicket(activeTicket);
+        }
+        showToast('Missed Call Bangla SMS sent to ' + mobile);
+      } finally {
+        if (btnEl) setButtonBusy(btnEl, false, 'Sending...', btnEl.dataset.defaultLabel || 'Missed Call SMS');
+      }
+    }
+
+    el('missedCallLookupBtn').dataset.defaultLabel = 'Missed Call SMS';
+    el('missedCallLookupBtn').addEventListener('click', () => {
+      runMissedCallSms(el('trackMobileInput').value, 'missedCallResultBox', el('missedCallLookupBtn'));
+    });
+
+    el('ptTicketMissedCallBtn').dataset.defaultLabel = 'Missed Call SMS';
+    el('ptTicketMissedCallBtn').addEventListener('click', () => {
+      if (!activeTicket || !activeTicket.mobile) {
+        showToast('No mobile number on active ticket.');
+        return;
+      }
+      runMissedCallSms(activeTicket.mobile, null, el('ptTicketMissedCallBtn'));
+    });
+
+    el('ptTrafficSnoozeBtn').addEventListener('click', async () => {
+      if (!activeTicket || !activeTicket.code) return;
+      const spots = Number(el('ptTrafficSnoozeSpots').value) || 3;
+      const btn = el('ptTrafficSnoozeBtn');
+      setButtonBusy(btn, true, 'Snoozing...', 'Traffic Snooze');
+      try {
+        const res = await cdApi({
+          action: 'patient_snooze',
+          department: activeTicket.department || currentDept,
+          token_code: activeTicket.code,
+          spots
+        });
+        if (res.ok === false) {
+          showToast(res.error || 'Could not apply Traffic Snooze.');
+          return;
+        }
+        if (res.sms_preview) {
+          activeTicket.sms_preview = res.sms_preview;
+          activeTicket.custom_sms_banner = res.sms_preview;
+          if (res.people_ahead != null) activeTicket.last_seen_ahead = res.people_ahead;
+          saveActiveTicket(activeTicket);
+          el('smsPreviewBody').textContent = res.sms_preview;
+        }
+        await refreshQueue();
+        showToast('Traffic Snooze (+' + spots + ' spots) applied to ' + activeTicket.code);
+      } finally {
+        setButtonBusy(btn, false, 'Snoozing...', 'Traffic Snooze');
+      }
+    });
+
+    el('shiftNextDayBtn').addEventListener('click', async () => {
+      if (!activeTicket || !activeTicket.code) return;
+      const btn = el('shiftNextDayBtn');
+      setButtonBusy(btn, true, 'Shifting to Tomorrow...', 'Shift to Next-Day Priority #1 (No Extra Fee)');
+      try {
+        const res = await cdApi({
+          action: 'shift_next_day',
+          department: activeTicket.department || currentDept,
+          token_code: activeTicket.code,
+          mobile: activeTicket.mobile
+        });
+        if (res.ok === false) {
+          showToast(res.error || 'Unable to shift token.');
+          return;
+        }
+        saveActiveTicket({
+          code: res.new_token_code,
+          department: res.department || currentDept,
+          patient_name: activeTicket.patient_name,
+          mobile: activeTicket.mobile,
+          travel_buffer: activeTicket.travel_buffer,
+          sms_preview: res.sms_preview || '',
+          shifted_next_day: true,
+          service_date: res.service_date
+        });
+        await refreshQueue();
+        showToast('Confirmed Next-Day Priority #1 (' + res.new_token_code + ') with 0 BDT fee!');
+      } finally {
+        setButtonBusy(btn, false, 'Shifting to Tomorrow...', 'Shift to Next-Day Priority #1 (No Extra Fee)');
       }
     });
 
@@ -1975,6 +2934,7 @@
       const btn = el('cntSubmitBtn');
       setButtonBusy(btn, true, 'Issuing Counter Token...', 'Issue Token & Log Bangla SMS (~0.35 BDT)');
       try {
+        const travelBuffer = normalizeTravelBuffer(el('cntTravelBuffer').value);
         const res = await cdApi({
           action: 'issue_token',
           department: currentDept,
@@ -1982,6 +2942,7 @@
           mobile,
           symptom: el('cntSymptom').value.trim() || 'Counter check-in',
           priority: el('cntPriority').value === 'true',
+          travel_buffer: travelBuffer,
           source: 'counter',
           hospital_name: el('cntHospitalHeader').textContent
         });
@@ -1995,19 +2956,27 @@
 
         el('cntLastSlip').classList.remove('hidden');
         el('cntSlipToken').textContent = res.token_code || '—';
-        el('cntSlipMeta').textContent = currentDept + ' (' + (DEPT_ROOMS[currentDept] || 'OPD') + ') · ' + (res.people_ahead != null ? res.people_ahead : 0) + ' ahead · ~' + (res.wait_minutes != null ? res.wait_minutes : 0) + ' min wait';
-        el('cntSlipSms').textContent = res.sms_preview || ('Bangla SMS logged for ' + mobile);
+        el('cntSlipMeta').textContent = currentDept + ' (' + (DEPT_ROOMS[currentDept] || 'OPD') + ') · ' + TRAVEL_BUFFERS[travelBuffer].label + ' (' + TRAVEL_BUFFERS[travelBuffer].minutes + 'm) · ' + (res.people_ahead != null ? res.people_ahead : 0) + ' ahead · ~' + (res.shifted_eta_minutes != null ? res.shifted_eta_minutes : (res.wait_minutes || 0)) + ' min';
+        el('cntSlipBatch').textContent = res.batch_slot ? (res.batch_slot.label + (res.batch_slot.delayed ? ' (Shifted)' : '')) : 'Batch 1 (6:00–7:00 PM)';
+        el('cntSlipSms').textContent = res.sms_stage_1 || res.sms_preview || ('Bangla SMS logged for ' + mobile);
+        el('cntSlipStage2').textContent = res.sms_stage_2 || 'Stage 2 Final Ready Alert queued 3 turns before turn.';
 
         el('cntPhone').value = '';
         el('cntName').value = '';
         el('cntSymptom').value = '';
         el('cntPriority').value = 'false';
+        el('cntTravelBuffer').value = 'nearby';
         el('cntPhone').focus();
         await refreshQueue();
         showToast('Counter Token ' + (res.token_code || '') + ' issued & Bangla SMS logged!');
       } finally {
         setButtonBusy(btn, false, 'Issuing Counter Token...', 'Issue Token & Log Bangla SMS (~0.35 BDT)');
       }
+    });
+
+    el('cntMissedCallBtn').dataset.defaultLabel = 'Send Live SMS';
+    el('cntMissedCallBtn').addEventListener('click', () => {
+      runMissedCallSms(el('cntMissedCallInput').value, 'cntMissedCallResult', el('cntMissedCallBtn'));
     });
 
     el('counterSearchInput').addEventListener('input', () => renderCounterQueue(latestQueueData));
@@ -2079,6 +3048,58 @@
 
     el('docCallNextBtn').addEventListener('click', () => runDoctorQueueAction('doctor_next'));
     el('docSnoozeBtn').addEventListener('click', () => runDoctorQueueAction('doctor_snooze'));
+
+    document.querySelectorAll('.doc-status-btn').forEach(btn => btn.addEventListener('click', async () => {
+      const targetStatus = btn.dataset.chamberStatus || 'waiting';
+      const reason = el('docDelayReasonInput').value.trim();
+      const res = await cdApi({
+        action: 'doctor_chamber_status',
+        department: currentDept,
+        status: targetStatus,
+        delay_reason: reason
+      });
+      if (res.ok === false) {
+        showToast(res.error || 'Could not update chamber status');
+        return;
+      }
+      await refreshQueue();
+      showToast('Chamber status updated: ' + getChamberBadgeText(res.chamber));
+    }));
+
+    el('docCheckinPingBtn').addEventListener('click', async () => {
+      const res = await cdApi({ action: 'doctor_checkin_ping', department: currentDept });
+      if (res.ok === false) {
+        showToast(res.error || 'Could not send pre-chamber ping');
+        return;
+      }
+      await refreshQueue();
+      showToast('45-min Pre-Chamber Check-In Ping broadcasted!');
+    });
+
+    document.querySelectorAll('.delay-reason-chip').forEach(chip => chip.addEventListener('click', () => {
+      el('docDelayReasonInput').value = chip.dataset.delayReason || '';
+    }));
+
+    document.querySelectorAll('.delay-broadcast-btn').forEach(btn => btn.addEventListener('click', async () => {
+      const mins = Number(btn.dataset.delayMinutes || 0);
+      const reason = mins > 0 ? (el('docDelayReasonInput').value.trim() || 'Doctor schedule delay') : '';
+      const res = await cdApi({
+        action: 'doctor_delay_broadcast',
+        department: currentDept,
+        delay_minutes: mins,
+        delay_reason: reason
+      });
+      if (res.ok === false) {
+        showToast(res.error || 'Could not broadcast delay');
+        return;
+      }
+      await refreshQueue();
+      if (mins > 0) {
+        showToast('Bangla Delay Broadcast (' + formatDelayShortEn(mins) + ') sent to waiting patients!');
+      } else {
+        showToast('Delay cleared — chamber back on standard schedule.');
+      }
+    }));
 
     el('docAnnounceBtn').addEventListener('click', () => {
       const tok = el('docCurrentToken').textContent;
@@ -2212,15 +3233,20 @@
           const mob = normalizeMobile(mobMatch[0]);
           const depts = Object.keys(DEPT_ROOMS);
           for (const d of depts) {
+            const ch = fallbackState.chambers[d];
             const ns = fallbackState.nowServing[d];
             if (ns && normalizeMobile(ns.mobile) === mob) {
-              return `টোকেন ${ns.token_code} (${d}, ${DEPT_ROOMS[d]}): এখনই আপনার পালা! অনুগ্রহ করে ডাক্তারের রুমে আসুন।`;
+              return 'টোকেন ' + ns.token_code + ' (' + d + ', ' + DEPT_ROOMS[d] + '): এখনই আপনার পালা! অনুগ্রহ করে ডাক্তারের রুমে আসুন।';
             }
-            const idx = (fallbackState.queues[d] || []).findIndex(q => normalizeMobile(q.mobile) === mob);
+            const ordered = buildOrderedWaiting(fallbackState.queues[d] || [], ch.consec_reg_served);
+            const idx = ordered.findIndex(q => normalizeMobile(q.mobile) === mob);
             if (idx >= 0) {
-              const q = fallbackState.queues[d][idx];
+              const q = ordered[idx];
               const ahead = idx + (ns ? 1 : 0);
-              return `টোকেন ${q.token_code} (${d}, ${DEPT_ROOMS[d]}): অপেক্ষমাণ। আপনার আগে ${ahead} জন, আনুমানিক অপেক্ষা ~${ahead * 8} মিনিট।`;
+              const eta = ahead * 8 + (Number(ch.delay_minutes) || 0);
+              const batch = computeBatchSlot((fallbackState.doneCount[d] || 0) + ahead + 1, ch);
+              const dTxt = ch.delay_minutes > 0 ? (' (চেম্বার ' + formatDelayBn(ch.delay_minutes) + ' দেরি)') : '';
+              return 'টোকেন ' + q.token_code + ' (' + d + ', ' + DEPT_ROOMS[d] + '): অপেক্ষমাণ' + dTxt + '। ব্যাচ ' + batch.time_window + ', আপনার আগে ' + toBanglaDigits(ahead) + ' জন, আনুমানিক অপেক্ষা ~' + toBanglaDigits(eta) + ' মিনিট।';
             }
           }
           return `আজ (${mob}) নম্বরে কোনো সিরিয়াল পাওয়া যায়নি।`;

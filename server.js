@@ -39,6 +39,117 @@ const ROOMS_BN = {
   Orthopedics: '২১৫'
 };
 
+const BASE_CHAMBER_START_MINUTES = 18 * 60; // 6:00 PM Dhaka time
+const BATCH_SIZE = 10;
+
+const TRAVEL_BUFFERS = {
+  nearby: { key: 'nearby', label: 'Nearby', labelBn: 'কাছাকাছি', minutes: 15, turns: 3 },
+  medium: { key: 'medium', label: 'Medium', labelBn: 'মাঝারি দূরত্ব', minutes: 45, turns: 8 },
+  far: { key: 'far', label: 'Far', labelBn: 'দূর থেকে', minutes: 90, turns: 15 }
+};
+
+function normalizeTravelBuffer(raw) {
+  const k = String(raw || 'nearby').trim().toLowerCase();
+  return TRAVEL_BUFFERS[k] ? k : 'nearby';
+}
+
+function getNextDhakaDate(baseDateStr) {
+  const base = baseDateStr || getDhakaDate();
+  const dt = new Date(base + 'T12:00:00Z');
+  dt.setUTCDate(dt.getUTCDate() + 1);
+  return dt.toISOString().slice(0, 10);
+}
+
+function formatClock12(totalMinutes) {
+  const norm = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const h24 = Math.floor(norm / 60);
+  const m = norm % 60;
+  const suffix = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+function computeBatchSlot(serialSlot, chamber) {
+  const pos = Math.max(1, Number(serialSlot) || 1);
+  const batchNumber = Math.floor((pos - 1) / BATCH_SIZE) + 1;
+  const rangeStart = (batchNumber - 1) * BATCH_SIZE + 1;
+  const rangeEnd = batchNumber * BATCH_SIZE;
+  const baseStart = Number(chamber?.base_start_minutes) || BASE_CHAMBER_START_MINUTES;
+  const delay = Math.max(0, Number(chamber?.delay_minutes) || 0);
+  const startMin = baseStart + (batchNumber - 1) * 60 + delay;
+  const endMin = startMin + 60;
+  const startAmPm = startMin % 1440 >= 720 ? 'PM' : 'AM';
+  const endAmPm = endMin % 1440 >= 720 ? 'PM' : 'AM';
+  const windowLabel = startAmPm === endAmPm
+    ? `${formatClock12(startMin).replace(/ (AM|PM)$/, '')}–${formatClock12(endMin)}`
+    : `${formatClock12(startMin)}–${formatClock12(endMin)}`;
+  return {
+    batch_number: batchNumber,
+    range_label: `Serial ${rangeStart}–${rangeEnd}`,
+    time_window: windowLabel,
+    label: `Batch ${batchNumber} (${windowLabel})`,
+    delayed: delay > 0
+  };
+}
+
+function formatDelayBn(delayMinutes) {
+  const mins = Math.max(0, Number(delayMinutes) || 0);
+  if (!mins) return 'সময়মতো';
+  if (mins < 60) return `${toBanglaDigits(mins)} মিনিট`;
+  const hrs = mins / 60;
+  return Number.isInteger(hrs)
+    ? `${toBanglaDigits(hrs)} ঘণ্টা`
+    : `${toBanglaDigits(Math.floor(hrs))} ঘণ্টা ${toBanglaDigits(mins % 60)} মিনিট`;
+}
+
+const DEPT_SHORT_BN = {
+  Medicine: 'মেডিসিন',
+  Cardiology: 'কার্ডিও',
+  Pediatrics: 'শিশু',
+  Orthopedics: 'অর্থো'
+};
+
+function compactBatchWindow(batchSlot) {
+  return String(batchSlot?.time_window || '6–7PM')
+    .replace(/:00/g, '')
+    .replace(/\s+(AM|PM)$/i, '$1');
+}
+
+function fitSms65(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= 65) return clean;
+  return clean.slice(0, 64).trimEnd() + '।';
+}
+
+function computeSmsCostBdt(text) {
+  const SMS_RATE_BDT = 0.35;
+  const len = String(text || '').length;
+  const segments = len <= 70 ? 1 : Math.ceil(len / 67);
+  return Math.round(segments * SMS_RATE_BDT * 100) / 100;
+}
+
+function createDefaultChambers(nowIso) {
+  const iso = nowIso || new Date().toISOString();
+  const out = {};
+  for (const dept of Object.keys(DEPT_ROOMS)) {
+    out[dept] = {
+      status: 'waiting', // 'waiting' | 'live' | 'delayed'
+      base_start_minutes: BASE_CHAMBER_START_MINUTES,
+      delay_minutes: 0,
+      delay_reason: '',
+      consec_reg_served: 0,
+      checkin_ping: {
+        sent: false,
+        sent_at: null,
+        message: ''
+      },
+      last_broadcast_sms: '',
+      updated_at: iso
+    };
+  }
+  return out;
+}
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -105,12 +216,13 @@ function createSeededDb(serviceDate) {
       mobile: '01711000001',
       symptom: 'Fever & weakness',
       priority: false,
+      travel_buffer: 'nearby',
       source: 'counter',
-      status: 'serving',
+      status: 'waiting',
       queue_rank: 1,
       wait_minutes: 0,
       hospital_name: 'Dhaka Medical College Hospital',
-      called_at: twoMinAgo,
+      called_at: null,
       completed_at: null,
       createdAt: tenMinAgo
     },
@@ -124,6 +236,7 @@ function createSeededDb(serviceDate) {
       mobile: '01712345678',
       symptom: 'Jor ar kashi',
       priority: false,
+      travel_buffer: 'medium',
       source: 'web',
       status: 'waiting',
       queue_rank: 2,
@@ -143,10 +256,11 @@ function createSeededDb(serviceDate) {
       mobile: '01812345679',
       symptom: 'Weakness',
       priority: true,
+      travel_buffer: 'nearby',
       source: 'counter',
       status: 'waiting',
       queue_rank: 3,
-      wait_minutes: 16,
+      wait_minutes: 0,
       hospital_name: 'Dhaka Medical College Hospital',
       called_at: null,
       completed_at: null,
@@ -162,12 +276,13 @@ function createSeededDb(serviceDate) {
       mobile: '01811000002',
       symptom: 'Blood pressure',
       priority: false,
+      travel_buffer: 'nearby',
       source: 'web',
-      status: 'serving',
+      status: 'waiting',
       queue_rank: 1,
       wait_minutes: 0,
       hospital_name: 'Dhaka Medical College Hospital',
-      called_at: twoMinAgo,
+      called_at: null,
       completed_at: null,
       createdAt: tenMinAgo
     },
@@ -181,6 +296,7 @@ function createSeededDb(serviceDate) {
       mobile: '01755512345',
       symptom: 'Buk byatha',
       priority: true,
+      travel_buffer: 'far',
       source: 'web',
       status: 'waiting',
       queue_rank: 2,
@@ -200,12 +316,13 @@ function createSeededDb(serviceDate) {
       mobile: '01911000003',
       symptom: 'Shishu jor',
       priority: false,
+      travel_buffer: 'nearby',
       source: 'web',
-      status: 'serving',
+      status: 'waiting',
       queue_rank: 1,
       wait_minutes: 0,
       hospital_name: 'Dhaka Medical College Hospital',
-      called_at: twoMinAgo,
+      called_at: null,
       completed_at: null,
       createdAt: tenMinAgo
     },
@@ -219,6 +336,7 @@ function createSeededDb(serviceDate) {
       mobile: '01612340000',
       symptom: 'Shishu jor',
       priority: false,
+      travel_buffer: 'medium',
       source: 'web',
       status: 'waiting',
       queue_rank: 2,
@@ -238,10 +356,11 @@ function createSeededDb(serviceDate) {
       mobile: '01512349999',
       symptom: 'Knee pain',
       priority: false,
+      travel_buffer: 'nearby',
       source: 'counter',
       status: 'waiting',
       queue_rank: 1,
-      wait_minutes: 8,
+      wait_minutes: 0,
       hospital_name: 'Dhaka Medical College Hospital',
       called_at: null,
       completed_at: null,
@@ -254,7 +373,7 @@ function createSeededDb(serviceDate) {
       id: 1,
       token_code: 'M-001',
       mobile: '01711000001',
-      message: 'চলো ডাক্তার দেখাই: Karim Mia, আপনার টোকেন M-001 (মেডিসিন)। আপনার আগে ০ জন, আনুমানিক অপেক্ষা ০ মিনিট।',
+      message: 'চলো ডাক্তার: M-001 (মেডিসিন রুম ২০৪), আগে ০ জন, অপেক্ষা ০ মি।',
       department: 'Medicine',
       service_date: serviceDate,
       delivery_status: 'preview_only',
@@ -265,7 +384,7 @@ function createSeededDb(serviceDate) {
       id: 2,
       token_code: 'M-002',
       mobile: '01712345678',
-      message: 'চলো ডাক্তার দেখাই: Rahim Uddin, আপনার টোকেন M-002 (মেডিসিন)। আপনার আগে ১ জন, আনুমানিক অপেক্ষা ৮ মিনিট।',
+      message: 'চলো ডাক্তার: M-002 (মেডিসিন রুম ২০৪), আগে ১ জন, অপেক্ষা ৮ মি।',
       department: 'Medicine',
       service_date: serviceDate,
       delivery_status: 'preview_only',
@@ -278,9 +397,27 @@ function createSeededDb(serviceDate) {
     nextTokenId: 9,
     nextSmsId: 3,
     staff: DEFAULT_STAFF,
+    chambers: createDefaultChambers(now.toISOString()),
     tokens,
     smsLogs
   };
+}
+
+function ensureDbShapes(targetDb) {
+  if (!targetDb.chambers || typeof targetDb.chambers !== 'object') {
+    targetDb.chambers = createDefaultChambers();
+  }
+  const defaults = createDefaultChambers();
+  for (const dept of Object.keys(DEPT_ROOMS)) {
+    if (!targetDb.chambers[dept]) targetDb.chambers[dept] = defaults[dept];
+    if (typeof targetDb.chambers[dept].consec_reg_served !== 'number') {
+      targetDb.chambers[dept].consec_reg_served = 0;
+    }
+    if (!targetDb.chambers[dept].checkin_ping) {
+      targetDb.chambers[dept].checkin_ping = { sent: false, sent_at: null, message: '' };
+    }
+  }
+  return targetDb;
 }
 
 function loadDb() {
@@ -303,6 +440,7 @@ function loadDb() {
     if (!Array.isArray(parsed.staff) || parsed.staff.length === 0) {
       parsed.staff = DEFAULT_STAFF;
     }
+    ensureDbShapes(parsed);
     if (!parsed.tokens.some((t) => t.service_date === today)) {
       const seededToday = createSeededDb(today);
       let nextId = parsed.nextTokenId || parsed.tokens.length + 1;
@@ -315,6 +453,7 @@ function loadDb() {
         parsed.smsLogs.push({ ...log, id: nextSms++ });
       }
       parsed.nextSmsId = nextSms;
+      parsed.chambers = seededToday.chambers;
       saveDb(parsed);
     }
     return parsed;
@@ -335,8 +474,97 @@ function saveDb(db) {
 const db = loadDb();
 const chatSessions = new Map();
 
-function sortKey(row) {
-  return (row.priority ? 0 : 1) * 1000000 + Number(row.queue_rank || 0);
+function getChamber(department) {
+  ensureDbShapes(db);
+  const dept = DEPT_ROOMS[department] ? department : 'Medicine';
+  return db.chambers[dept];
+}
+
+function buildOrderedWaiting(waitingRows, consecRegServed = 0) {
+  const rankSort = (a, b) => (Number(a.queue_rank) || 0) - (Number(b.queue_rank) || 0) || (Number(a.id) || 0) - (Number(b.id) || 0);
+  const nextDay = waitingRows.filter((r) => Boolean(r.next_day_priority)).sort(rankSort);
+  const reg = waitingRows.filter((r) => !Boolean(r.next_day_priority) && !Boolean(r.priority)).sort(rankSort);
+  const prio = waitingRows.filter((r) => !Boolean(r.next_day_priority) && Boolean(r.priority)).sort(rankSort);
+
+  const ordered = [...nextDay];
+  let regStreak = Math.max(0, Number(consecRegServed) || 0);
+  let ri = 0;
+  let pi = 0;
+
+  while (ri < reg.length || pi < prio.length) {
+    if (ri < reg.length && (regStreak < 3 || pi >= prio.length)) {
+      ordered.push(reg[ri++]);
+      regStreak++;
+    } else if (pi < prio.length) {
+      ordered.push(prio[pi++]);
+      regStreak = 0;
+    }
+  }
+  return ordered;
+}
+
+function appendSmsLog({ tokenCode, mobile, message, department, deliveryStatus = 'logged_local', serviceDate }) {
+  const nowIso = new Date().toISOString();
+  const safeMsg = fitSms65(message);
+  const cost = computeSmsCostBdt(safeMsg);
+  db.smsLogs.unshift({
+    id: db.nextSmsId++,
+    token_code: tokenCode,
+    mobile,
+    message: safeMsg,
+    department,
+    service_date: serviceDate || getDhakaDate(),
+    delivery_status: deliveryStatus,
+    cost_bdt: cost,
+    createdAt: nowIso
+  });
+  return cost;
+}
+
+function buildPatientSmsSet({ tokenCode, department, ahead, waitMin, shiftedWaitMin, batchSlot, travelBuffer, chamber }) {
+  const buf = TRAVEL_BUFFERS[normalizeTravelBuffer(travelBuffer)];
+  const deptShort = DEPT_SHORT_BN[department] || department;
+  const roomBn = ROOMS_BN[department] || '';
+  const win = compactBatchWindow(batchSlot);
+  const delayMin = Math.max(0, Number(chamber?.delay_minutes) || 0);
+  const leaveTrigger = Math.max(0, ahead - buf.turns);
+
+  const stage1 = ahead <= buf.turns
+    ? fitSms65(`Stage 1: ${tokenCode} রুম ${roomBn} (${win}), এখনই বাসা থেকে বের হন!`)
+    : fitSms65(`Stage 1: ${tokenCode} রুম ${roomBn}, ${toBanglaDigits(leaveTrigger)} জন পর ${toBanglaDigits(buf.minutes)}মি আগে বের হন।`);
+
+  const stage2 = ahead <= 3
+    ? fitSms65(`Stage 2: ${tokenCode} রুম ${roomBn} — আর ${toBanglaDigits(ahead)} জন, চেম্বারে আসুন!`)
+    : fitSms65(`Stage 2: ${tokenCode} রুম ${roomBn} — আগে ৩ জন থাকলে চেম্বারে আসুন।`);
+
+  let checkinPreview;
+  if (ahead <= buf.turns) {
+    checkinPreview = fitSms65(`চলো ডাক্তার: ${tokenCode} (${deptShort} ${roomBn}), আগে ${toBanglaDigits(ahead)} জন, এখনই বের হন।`);
+  } else if (buf.key !== 'nearby') {
+    checkinPreview = stage1;
+  } else {
+    const delaySuffix = delayMin > 0 ? ` (${formatDelayBn(delayMin)} দেরি)` : '';
+    checkinPreview = fitSms65(`চলো ডাক্তার: ${tokenCode} (${deptShort} ${roomBn}, ${win})${delaySuffix}, ~${toBanglaDigits(shiftedWaitMin)}মি।`);
+  }
+
+  return {
+    sms_stage_1: stage1,
+    sms_stage_2: stage2,
+    sms_preview: checkinPreview,
+    wait_minutes: waitMin,
+    shifted_eta_minutes: shiftedWaitMin
+  };
+}
+
+function buildDelayBroadcastSms(department, chamber) {
+  const deptShort = DEPT_SHORT_BN[department] || department;
+  const roomBn = ROOMS_BN[department] || '';
+  const delayMin = Math.max(0, Number(chamber?.delay_minutes) || 0);
+  if (!delayMin) {
+    return fitSms65(`চলো ডাক্তার: ${deptShort} রুম ${roomBn} এখন নির্ধারিত সময়ে চলছে।`);
+  }
+  const win = compactBatchWindow(computeBatchSlot(1, chamber));
+  return fitSms65(`দেরি এলার্ট: ${deptShort} রুম ${roomBn} ${formatDelayBn(delayMin)} দেরি, নতুন ব্যাচ ${win}।`);
 }
 
 function computeAvgConsult(rows) {
@@ -368,38 +596,16 @@ function handleIssueToken(req) {
   }
 
   const today = getDhakaDate();
+  const chamber = getChamber(dept);
   const rows = getDeptRowsToday(dept);
   const maxNo = rows.reduce((m, r) => Math.max(m, Number(r.token_number) || 0), 0);
   const n = maxNo + 1;
   const code = (DEPT_PREFIX[dept] || 'G') + '-' + String(n).padStart(3, '0');
   const priority = req.priority === true || req.priority === 'true' || req.priority === 'high';
-  const mine = { priority, queue_rank: n };
-  const waitingAhead = rows.filter((r) => r.status === 'waiting' && sortKey(r) < sortKey(mine)).length;
-  const serving = rows.some((r) => r.status === 'serving') ? 1 : 0;
-  const ahead = waitingAhead + serving;
-  const avg = computeAvgConsult(rows);
-  const wait = Math.round(ahead * avg);
-  const deptNameBn = DEPT_BN[dept] || dept;
-
-  const sms =
-    'চলো ডাক্তার দেখাই: ' +
-    patientName +
-    ', আপনার টোকেন ' +
-    code +
-    ' (' +
-    deptNameBn +
-    ')। আপনার আগে ' +
-    toBanglaDigits(ahead) +
-    ' জন, আনুমানিক অপেক্ষা ' +
-    toBanglaDigits(wait) +
-    ' মিনিট।';
-
-  const SMS_RATE_BDT = 0.35;
-  const segments = sms.length <= 70 ? 1 : Math.ceil(sms.length / 67);
-  const cost = Math.round(segments * SMS_RATE_BDT * 100) / 100;
+  const travelBuffer = normalizeTravelBuffer(req.travel_buffer);
   const nowIso = new Date().toISOString();
 
-  db.tokens.push({
+  const newRow = {
     id: db.nextTokenId++,
     token_code: code,
     token_number: n,
@@ -409,26 +615,54 @@ function handleIssueToken(req) {
     mobile,
     symptom: String(req.symptom || '').trim(),
     priority,
+    travel_buffer: travelBuffer,
     source: String(req.source || 'web'),
     status: 'waiting',
     queue_rank: n,
-    wait_minutes: wait,
+    wait_minutes: 0,
     hospital_name: String(req.hospital_name || ''),
     called_at: null,
     completed_at: null,
     createdAt: nowIso
+  };
+  db.tokens.push(newRow);
+
+  const deptRowsAfter = getDeptRowsToday(dept);
+  const doneCount = deptRowsAfter.filter((r) => r.status === 'done').length;
+  const serving = deptRowsAfter.some((r) => r.status === 'serving') ? 1 : 0;
+  const ordered = buildOrderedWaiting(
+    deptRowsAfter.filter((r) => r.status === 'waiting'),
+    chamber.consec_reg_served
+  );
+  const idx = ordered.findIndex((r) => r.token_code === code);
+  const ahead = Math.max(0, idx) + serving;
+  const avg = computeAvgConsult(deptRowsAfter);
+  const wait = Math.round(ahead * avg);
+  const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
+  const shiftedWait = wait + delayMin;
+  newRow.wait_minutes = wait;
+
+  const serialSlot = doneCount + ahead + 1;
+  const batchSlot = computeBatchSlot(serialSlot, chamber);
+  const smsSet = buildPatientSmsSet({
+    patientName,
+    tokenCode: code,
+    department: dept,
+    ahead,
+    waitMin: wait,
+    shiftedWaitMin: shiftedWait,
+    batchSlot,
+    travelBuffer,
+    chamber
   });
 
-  db.smsLogs.unshift({
-    id: db.nextSmsId++,
-    token_code: code,
+  appendSmsLog({
+    tokenCode: code,
     mobile,
-    message: sms,
+    message: smsSet.sms_preview,
     department: dept,
-    service_date: today,
-    delivery_status: 'logged_local',
-    cost_bdt: cost,
-    createdAt: nowIso
+    deliveryStatus: 'logged_local',
+    serviceDate: today
   });
 
   saveDb(db);
@@ -439,11 +673,17 @@ function handleIssueToken(req) {
       ok: true,
       token_code: code,
       department: dept,
+      travel_buffer: travelBuffer,
       people_ahead: ahead,
       wait_minutes: wait,
+      shifted_eta_minutes: shiftedWait,
       avg_consult_minutes: Math.round(avg),
-      sms_preview: sms,
-      sms_status: 'logged_local'
+      batch_slot: batchSlot,
+      sms_stage_1: smsSet.sms_stage_1,
+      sms_stage_2: smsSet.sms_stage_2,
+      sms_preview: smsSet.sms_preview,
+      sms_status: 'logged_local',
+      chamber
     }
   };
 }
@@ -475,41 +715,79 @@ function handleLogin(req) {
 
 function handleQueue(req) {
   const dept = DEPT_ROOMS[req.department] ? req.department : 'Medicine';
+  const chamber = getChamber(dept);
   const rows = getDeptRowsToday(dept);
   const avg = computeAvgConsult(rows);
   const current = rows.find((r) => r.status === 'serving') || null;
+  const doneCount = rows.filter((r) => r.status === 'done').length;
   const offset = current ? 1 : 0;
+  const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
 
-  const waiting = rows
-    .filter((r) => r.status === 'waiting')
-    .sort((a, b) => sortKey(a) - sortKey(b))
-    .map((r, i) => ({
+  const orderedWaiting = buildOrderedWaiting(
+    rows.filter((r) => r.status === 'waiting'),
+    chamber.consec_reg_served
+  );
+
+  const waiting = orderedWaiting.map((r, i) => {
+    const ahead = i + offset;
+    const queueWait = Math.round(ahead * avg);
+    const shiftedEta = queueWait + delayMin;
+    const travelBuffer = normalizeTravelBuffer(r.travel_buffer);
+    const batchSlot = computeBatchSlot(doneCount + ahead + 1, chamber);
+    const smsSet = buildPatientSmsSet({
+      patientName: r.patient_name,
+      tokenCode: r.token_code,
+      department: dept,
+      ahead,
+      waitMin: queueWait,
+      shiftedWaitMin: shiftedEta,
+      batchSlot,
+      travelBuffer,
+      chamber
+    });
+    return {
       position: i + 1,
+      ahead_count: ahead,
       token_code: r.token_code,
       patient_name: r.patient_name,
       mobile: r.mobile,
       symptom: r.symptom,
       priority: Boolean(r.priority),
+      travel_buffer: travelBuffer,
       source: r.source,
-      est_wait_minutes: Math.round((i + offset) * avg)
-    }));
+      est_wait_minutes: queueWait,
+      shifted_eta_minutes: shiftedEta,
+      batch_slot: batchSlot,
+      sms_stage_1: smsSet.sms_stage_1,
+      sms_stage_2: smsSet.sms_stage_2,
+      sms_preview: smsSet.sms_preview
+    };
+  });
+
+  const nowBatchSlot = current ? computeBatchSlot(doneCount + 1, chamber) : computeBatchSlot(1, chamber);
 
   return {
     statusCode: 200,
     body: {
       ok: true,
       department: dept,
+      chamber,
+      countdown_paused: chamber.status !== 'live',
       now_serving: current
         ? {
             token_code: current.token_code,
             patient_name: current.patient_name,
             mobile: current.mobile,
-            symptom: current.symptom
+            symptom: current.symptom,
+            priority: Boolean(current.priority),
+            travel_buffer: normalizeTravelBuffer(current.travel_buffer),
+            batch_slot: nowBatchSlot
           }
         : null,
       waiting_count: waiting.length,
-      done_count: rows.filter((r) => r.status === 'done').length,
+      done_count: doneCount,
       avg_consult_minutes: Math.round(avg),
+      next_day_eligible: delayMin >= 120,
       queue: waiting
     }
   };
@@ -517,22 +795,109 @@ function handleQueue(req) {
 
 function handleDoctorAction(req) {
   const dept = DEPT_ROOMS[req.department] ? req.department : 'Medicine';
+  const chamber = getChamber(dept);
   const rows = getDeptRowsToday(dept);
   const nowIso = new Date().toISOString();
+
+  if (req.action === 'doctor_chamber_status') {
+    const requested = String(req.status || 'waiting').trim().toLowerCase();
+    const valid = ['waiting', 'live', 'delayed'].includes(requested) ? requested : 'waiting';
+    chamber.status = valid;
+    if (valid === 'delayed' && (Number(chamber.delay_minutes) || 0) === 0) {
+      chamber.delay_minutes = Math.max(0, Number(req.delay_minutes) || 30);
+    }
+    if (req.delay_reason !== undefined) {
+      chamber.delay_reason = String(req.delay_reason || '').trim();
+    }
+    chamber.updated_at = nowIso;
+    saveDb(db);
+    return {
+      statusCode: 200,
+      body: { ok: true, action: req.action, department: dept, chamber }
+    };
+  }
+
+  if (req.action === 'doctor_checkin_ping') {
+    const deptShort = DEPT_SHORT_BN[dept] || dept;
+    const roomBn = ROOMS_BN[dept] || '';
+    const win1 = compactBatchWindow(computeBatchSlot(1, chamber));
+    const msg = fitSms65(`৪৫মি চেক-ইন পিং: ${deptShort} রুম ${roomBn}, ১ম ব্যাচ ${win1}।`);
+    chamber.checkin_ping = { sent: true, sent_at: nowIso, message: msg };
+    chamber.updated_at = nowIso;
+    appendSmsLog({
+      tokenCode: (DEPT_PREFIX[dept] || 'G') + '-PING',
+      mobile: 'ALL-WAITING',
+      message: msg,
+      department: dept,
+      deliveryStatus: 'broadcast_ping'
+    });
+    saveDb(db);
+    return {
+      statusCode: 200,
+      body: { ok: true, action: req.action, department: dept, ping_message: msg, chamber }
+    };
+  }
+
+  if (req.action === 'doctor_delay_broadcast') {
+    const delayMins = Math.max(0, Math.min(360, Number(req.delay_minutes) || 0));
+    const reason = delayMins > 0 ? String(req.delay_reason || '').trim() : '';
+    chamber.delay_minutes = delayMins;
+    chamber.delay_reason = reason;
+    chamber.status = delayMins > 0 ? 'delayed' : 'waiting';
+    const broadcastMsg = buildDelayBroadcastSms(dept, chamber);
+    chamber.last_broadcast_sms = delayMins > 0 ? broadcastMsg : '';
+    chamber.updated_at = nowIso;
+
+    if (delayMins > 0) {
+      const waitingTargets = rows.filter((r) => r.status === 'waiting');
+      appendSmsLog({
+        tokenCode: `${DEPT_PREFIX[dept] || 'G'}-DLY(${waitingTargets.length})`,
+        mobile: waitingTargets.length ? `${waitingTargets.length} waiting patients` : 'ALL-WAITING',
+        message: broadcastMsg,
+        department: dept,
+        deliveryStatus: 'delay_broadcast'
+      });
+    }
+    saveDb(db);
+    return {
+      statusCode: 200,
+      body: {
+        ok: true,
+        action: req.action,
+        department: dept,
+        broadcast_sms: broadcastMsg,
+        notified_count: rows.filter((r) => r.status === 'waiting').length,
+        chamber
+      }
+    };
+  }
+
   const current = rows.find((r) => r.status === 'serving') || null;
-  const waiting = rows.filter((r) => r.status === 'waiting').sort((a, b) => sortKey(a) - sortKey(b));
+  const orderedWaiting = buildOrderedWaiting(
+    rows.filter((r) => r.status === 'waiting'),
+    chamber.consec_reg_served
+  );
 
   let completed = null;
   let snoozed = null;
-  const next = waiting[0] || null;
+  const next = orderedWaiting[0] || null;
 
   if (current) {
     if (req.action === 'doctor_snooze') {
-      const target = waiting[2] || waiting[waiting.length - 1];
-      const newRank = target ? Number(target.queue_rank) + 0.5 : Number(current.queue_rank);
+      const remReg = rows
+        .filter((r) => r.status === 'waiting' && !r.priority && !r.next_day_priority && (!next || r.token_code !== next.token_code))
+        .sort((a, b) => (Number(a.queue_rank) || 0) - (Number(b.queue_rank) || 0) || (Number(a.id) || 0) - (Number(b.id) || 0));
+      const target = remReg[2] || remReg[remReg.length - 1] || null;
+      const afterTarget = remReg[3] || null;
+      const newRank = target
+        ? afterTarget && Number(afterTarget.queue_rank) > Number(target.queue_rank)
+          ? (Number(target.queue_rank) + Number(afterTarget.queue_rank)) / 2
+          : Number(target.queue_rank) + 0.5
+        : Number(next?.queue_rank || current.queue_rank || 1) + 0.5;
       current.status = 'waiting';
       current.queue_rank = newRank;
       current.priority = false;
+      current.next_day_priority = false;
       current.called_at = null;
       current.completed_at = null;
       snoozed = current.token_code;
@@ -544,10 +909,75 @@ function handleDoctorAction(req) {
     }
   }
 
+  if (req.action === 'doctor_next') {
+    chamber.status = 'live';
+    chamber.updated_at = nowIso;
+  }
+
   if (next) {
     next.status = 'serving';
     next.called_at = nowIso;
     next.completed_at = null;
+    if (!next.next_day_priority) {
+      if (!next.priority) {
+        chamber.consec_reg_served = Math.min(3, (Number(chamber.consec_reg_served) || 0) + 1);
+      } else {
+        chamber.consec_reg_served = 0;
+      }
+    }
+  }
+
+  const autoSmsTriggered = [];
+  if (req.action === 'doctor_next') {
+    const updatedRows = getDeptRowsToday(dept);
+    const doneNow = updatedRows.filter((r) => r.status === 'done').length;
+    const avgNow = computeAvgConsult(updatedRows);
+    const delayMin = Math.max(0, Number(chamber.delay_minutes) || 0);
+    const postOrdered = buildOrderedWaiting(
+      updatedRows.filter((r) => r.status === 'waiting'),
+      chamber.consec_reg_served
+    );
+    postOrdered.forEach((tok, i) => {
+      const aheadCount = i + (next ? 1 : 0);
+      const bufKey = normalizeTravelBuffer(tok.travel_buffer);
+      const buf = TRAVEL_BUFFERS[bufKey];
+      const queueWait = Math.round(aheadCount * avgNow);
+      const shiftedWait = queueWait + delayMin;
+      const batchSlot = computeBatchSlot(doneNow + aheadCount + 1, chamber);
+      const smsSet = buildPatientSmsSet({
+        patientName: tok.patient_name,
+        tokenCode: tok.token_code,
+        department: dept,
+        ahead: aheadCount,
+        waitMin: queueWait,
+        shiftedWaitMin: shiftedWait,
+        batchSlot,
+        travelBuffer: bufKey,
+        chamber
+      });
+      if ((bufKey === 'medium' || bufKey === 'far') && aheadCount === buf.turns && !tok.stage1_sms_sent) {
+        tok.stage1_sms_sent = true;
+        appendSmsLog({
+          tokenCode: tok.token_code,
+          mobile: tok.mobile,
+          message: smsSet.sms_stage_1,
+          department: dept,
+          deliveryStatus: 'auto_stage1_sms'
+        });
+        autoSmsTriggered.push({ token_code: tok.token_code, stage: 'stage1', ahead_count: aheadCount });
+      }
+      if (aheadCount === 3 && !tok.stage2_sms_sent) {
+        tok.stage2_sms_sent = true;
+        appendSmsLog({
+          tokenCode: tok.token_code,
+          mobile: tok.mobile,
+          message: smsSet.sms_stage_2,
+          department: dept,
+          deliveryStatus: 'auto_stage2_sms'
+        });
+        autoSmsTriggered.push({ token_code: tok.token_code, stage: 'stage2', ahead_count: aheadCount });
+      }
+    });
   }
 
   saveDb(db);
@@ -571,16 +1001,226 @@ function handleDoctorAction(req) {
       action: req.action,
       completed,
       snoozed,
+      chamber,
+      auto_sms_triggered: autoSmsTriggered,
       now_serving: next
         ? {
             token_code: next.token_code,
             patient_name: next.patient_name,
             mobile: next.mobile,
-            symptom: next.symptom
+            symptom: next.symptom,
+            priority: Boolean(next.priority)
           }
         : null,
       announcement_bn: announcement,
-      waiting_left: Math.max(0, waiting.length - (next ? 1 : 0)) + (snoozed ? 1 : 0)
+      waiting_left: Math.max(0, orderedWaiting.length - (next ? 1 : 0)) + (snoozed ? 1 : 0)
+    }
+  };
+}
+
+function handlePatientSnooze(req) {
+  const dept = DEPT_ROOMS[req.department] ? req.department : 'Medicine';
+  const tokenCode = String(req.token_code || '').trim().toUpperCase();
+  const spots = Math.min(5, Math.max(3, Number(req.spots) || 3));
+  const chamber = getChamber(dept);
+  const rows = getDeptRowsToday(dept);
+  const ordered = buildOrderedWaiting(
+    rows.filter((r) => r.status === 'waiting'),
+    chamber.consec_reg_served
+  );
+  const curIdx = ordered.findIndex((r) => String(r.token_code).toUpperCase() === tokenCode);
+  if (curIdx < 0) {
+    return { statusCode: 400, body: { ok: false, error: 'Waiting token not found in ' + dept } };
+  }
+  const targetToken = ordered[curIdx];
+  const remaining = ordered.filter((_, i) => i !== curIdx);
+  if (remaining.length > 0) {
+    const destAfterIdx = Math.min(remaining.length - 1, curIdx + spots - 1);
+    const afterItem = remaining[destAfterIdx];
+    const nextItem = remaining[destAfterIdx + 1] || null;
+    const baseRank = Number(afterItem.queue_rank) || destAfterIdx + 1;
+    const nextRank = nextItem && Number(nextItem.queue_rank) > baseRank
+      ? (baseRank + Number(nextItem.queue_rank)) / 2
+      : baseRank + 0.5;
+    targetToken.priority = false;
+    targetToken.next_day_priority = false;
+    targetToken.queue_rank = Math.max(baseRank + 0.05, nextRank);
+  }
+  targetToken.traffic_snoozed = (Number(targetToken.traffic_snoozed) || 0) + spots;
+
+  const updatedOrdered = buildOrderedWaiting(
+    rows.filter((r) => r.status === 'waiting'),
+    chamber.consec_reg_served
+  );
+  const newIdx = updatedOrdered.findIndex((r) => r.token_code === targetToken.token_code);
+  const serving = rows.some((r) => r.status === 'serving') ? 1 : 0;
+  const ahead = Math.max(0, newIdx) + serving;
+  const avg = computeAvgConsult(rows);
+  const shiftedWait = Math.round(ahead * avg) + (Number(chamber.delay_minutes) || 0);
+  const doneCount = rows.filter((r) => r.status === 'done').length;
+  const batchSlot = computeBatchSlot(doneCount + ahead + 1, chamber);
+  const roomBn = ROOMS_BN[dept] || '';
+  const win = compactBatchWindow(batchSlot);
+  const smsMsg = fitSms65(`স্নুজ +${toBanglaDigits(spots)}: ${targetToken.token_code} (${roomBn}), ${win}, আগে ${toBanglaDigits(ahead)} জন।`);
+
+  appendSmsLog({
+    tokenCode: targetToken.token_code,
+    mobile: targetToken.mobile,
+    message: smsMsg,
+    department: dept,
+    deliveryStatus: 'traffic_snooze_sms'
+  });
+  saveDb(db);
+
+  return {
+    statusCode: 200,
+    body: {
+      ok: true,
+      token_code: targetToken.token_code,
+      department: dept,
+      snoozed_spots: spots,
+      people_ahead: ahead,
+      shifted_eta_minutes: shiftedWait,
+      batch_slot: batchSlot,
+      sms_preview: smsMsg
+    }
+  };
+}
+
+function handleMissedCallStatus(req) {
+  const mobile = normalizeMobile(req.mobile);
+  if (!/^01\d{9}$/.test(mobile)) {
+    return { statusCode: 400, body: { ok: false, error: 'Valid 11-digit mobile number required for missed call status' } };
+  }
+  const matches = lookupTokensByMobile(mobile);
+  if (!matches.length) {
+    const today = getDhakaDate();
+    const tomorrow = getNextDhakaDate(today);
+    const shiftedNextDay = db.tokens.find(
+      (r) => r.service_date === tomorrow && normalizeMobile(r.mobile) === mobile && r.next_day_priority
+    );
+    if (shiftedNextDay) {
+      const msg = fitSms65(`মিসড কল: ${shiftedNextDay.token_code} কাল ${tomorrow.slice(5)} Priority #1, ৬-৭PM।`);
+      appendSmsLog({
+        tokenCode: shiftedNextDay.token_code,
+        mobile,
+        message: msg,
+        department: shiftedNextDay.department,
+        deliveryStatus: 'missed_call_sms'
+      });
+      saveDb(db);
+      return { statusCode: 200, body: { ok: true, sms_preview: msg, token: shiftedNextDay } };
+    }
+    const emptyMsg = fitSms65(`মিসড কল: আজ (${mobile}) কোনো সক্রিয় সিরিয়াল নেই।`);
+    return { statusCode: 200, body: { ok: true, found: false, sms_preview: emptyMsg } };
+  }
+
+  const latest = matches[matches.length - 1];
+  const win = compactBatchWindow(latest.batch_slot);
+  const delayTag = latest.delay_minutes > 0 ? ` দেরি` : '';
+  const smsMsg = latest.status === 'serving'
+    ? fitSms65(`মিসড কল: ${latest.token_code} (${latest.room_bn}) — এখনই আপনার পালা, রুমে যান!`)
+    : fitSms65(`মিসড কল: ${latest.token_code} (${latest.room_bn})${delayTag}, ${win}, আগে ${toBanglaDigits(latest.people_ahead)} জন।`);
+
+  appendSmsLog({
+    tokenCode: latest.token_code,
+    mobile,
+    message: smsMsg,
+    department: latest.department,
+    deliveryStatus: 'missed_call_sms'
+  });
+  saveDb(db);
+
+  return {
+    statusCode: 200,
+    body: {
+      ok: true,
+      found: true,
+      token: latest,
+      sms_preview: smsMsg
+    }
+  };
+}
+
+function handleShiftNextDay(req) {
+  const dept = DEPT_ROOMS[req.department] ? req.department : 'Medicine';
+  const chamber = getChamber(dept);
+  if ((Number(chamber.delay_minutes) || 0) < 120) {
+    return {
+      statusCode: 400,
+      body: { ok: false, error: 'Next-Day Priority #1 shift unlocks automatically when chamber delay reaches 2 hours or more.' }
+    };
+  }
+  const today = getDhakaDate();
+  const tomorrow = getNextDhakaDate(today);
+  const tokenCode = String(req.token_code || '').trim().toUpperCase();
+  const mobile = normalizeMobile(req.mobile);
+  const sourceRow = db.tokens.find(
+    (r) =>
+      r.service_date === today &&
+      r.status === 'waiting' &&
+      (tokenCode ? String(r.token_code).toUpperCase() === tokenCode : normalizeMobile(r.mobile) === mobile)
+  );
+  if (!sourceRow) {
+    return { statusCode: 404, body: { ok: false, error: 'Active waiting token not found to shift.' } };
+  }
+
+  sourceRow.status = 'shifted';
+  sourceRow.shifted_to_date = tomorrow;
+
+  const tomorrowDeptRows = db.tokens.filter((r) => r.service_date === tomorrow && r.department === sourceRow.department);
+  const nextNo = tomorrowDeptRows.reduce((m, r) => Math.max(m, Number(r.token_number) || 0), 0) + 1;
+  const newCode = (DEPT_PREFIX[sourceRow.department] || 'G') + '-' + String(nextNo).padStart(3, '0');
+  const nextRank = Number((0.01 * (tomorrowDeptRows.length + 1)).toFixed(2));
+  const nowIso = new Date().toISOString();
+
+  db.tokens.push({
+    id: db.nextTokenId++,
+    token_code: newCode,
+    token_number: nextNo,
+    service_date: tomorrow,
+    department: sourceRow.department,
+    patient_name: sourceRow.patient_name,
+    mobile: sourceRow.mobile,
+    symptom: sourceRow.symptom,
+    priority: true,
+    next_day_priority: true,
+    fee_bdt: 0,
+    shifted_from: sourceRow.token_code,
+    travel_buffer: normalizeTravelBuffer(sourceRow.travel_buffer),
+    source: sourceRow.source,
+    status: 'waiting',
+    queue_rank: nextRank,
+    wait_minutes: 0,
+    hospital_name: sourceRow.hospital_name || '',
+    called_at: null,
+    completed_at: null,
+    createdAt: nowIso
+  });
+
+  const roomBn = ROOMS_BN[sourceRow.department] || '';
+  const smsMsg = fitSms65(`Next-Day Priority #1: ${newCode} (${roomBn}) কাল ${tomorrow.slice(5)}, ৬-৭PM (ফি ০টাকা)।`);
+
+  appendSmsLog({
+    tokenCode: newCode,
+    mobile: sourceRow.mobile,
+    message: smsMsg,
+    department: sourceRow.department,
+    deliveryStatus: 'next_day_priority'
+  });
+  saveDb(db);
+
+  return {
+    statusCode: 200,
+    body: {
+      ok: true,
+      shifted_from: sourceRow.token_code,
+      new_token_code: newCode,
+      service_date: tomorrow,
+      department: sourceRow.department,
+      batch_window: '6:00–7:00 PM',
+      fee_bdt: 0,
+      sms_preview: smsMsg
     }
   };
 }
@@ -620,6 +1260,7 @@ function handleDashboard() {
       served: tokens.filter((r) => r.status === 'done').length,
       qr_reduction_pct: qrReduction,
       sms_cost_bdt: smsCost,
+      clinic_gross_margin: '2,000 BDT (66.7%)',
       b2b2g_margin: null,
       tokens_by_department: byDept,
       sms_audit_log: audit
@@ -630,21 +1271,29 @@ function handleDashboard() {
 function lookupTokensByMobile(mobile) {
   const norm = normalizeMobile(mobile);
   const today = getDhakaDate();
-  const todayTokens = db.tokens.filter((r) => r.service_date === today && normalizeMobile(r.mobile) === norm);
+  const todayTokens = db.tokens.filter((r) => r.service_date === today && r.status !== 'shifted' && normalizeMobile(r.mobile) === norm);
 
   return todayTokens.map((tok) => {
+    const chamber = getChamber(tok.department);
     const deptRows = getDeptRowsToday(tok.department);
     const avg = computeAvgConsult(deptRows);
     const current = deptRows.find((r) => r.status === 'serving') || null;
-    const waiting = deptRows.filter((r) => r.status === 'waiting').sort((a, b) => sortKey(a) - sortKey(b));
+    const waiting = buildOrderedWaiting(
+      deptRows.filter((r) => r.status === 'waiting'),
+      chamber.consec_reg_served
+    );
+    const doneCount = deptRows.filter((r) => r.status === 'done').length;
 
     let peopleAhead = 0;
     let waitMinutes = 0;
+    const delayMinutes = Math.max(0, Number(chamber.delay_minutes) || 0);
     if (tok.status === 'waiting') {
       const idx = waiting.findIndex((w) => w.token_code === tok.token_code);
       peopleAhead = Math.max(0, idx) + (current ? 1 : 0);
       waitMinutes = Math.round(peopleAhead * avg);
     }
+    const shiftedEta = tok.status === 'waiting' ? (waitMinutes + delayMinutes) : 0;
+    const batchSlot = computeBatchSlot(doneCount + peopleAhead + 1, chamber);
 
     return {
       token_code: tok.token_code,
@@ -655,8 +1304,13 @@ function lookupTokensByMobile(mobile) {
       room_bn: ROOMS_BN[tok.department] || '',
       status: tok.status,
       priority: Boolean(tok.priority),
+      travel_buffer: normalizeTravelBuffer(tok.travel_buffer),
       people_ahead: peopleAhead,
-      wait_minutes: waitMinutes
+      wait_minutes: waitMinutes,
+      delay_minutes: delayMinutes,
+      shifted_eta_minutes: shiftedEta,
+      chamber_status: chamber.status,
+      batch_slot: batchSlot
     };
   });
 }
@@ -690,7 +1344,8 @@ function formatTokenSummaryBn(item) {
   if (item.status === 'done') {
     return `টোকেন ${item.token_code} (${item.department_bn}): ${st}।`;
   }
-  return `টোকেন ${item.token_code} (${item.department_bn}, রুম ${item.room_bn}): ${st}। আপনার আগে ${toBanglaDigits(item.people_ahead)} জন আছেন, আনুমানিক অপেক্ষা প্রায় ${toBanglaDigits(item.wait_minutes)} মিনিট।`;
+  const delaySuffix = item.delay_minutes > 0 ? ` (চেম্বার ${formatDelayBn(item.delay_minutes)} দেরি, ব্যাচ ${item.batch_slot?.time_window || ''})` : ` (ব্যাচ ${item.batch_slot?.time_window || ''})`;
+  return `টোকেন ${item.token_code} (${item.department_bn}, রুম ${item.room_bn}): ${st}${delaySuffix}। আপনার আগে ${toBanglaDigits(item.people_ahead)} জন আছেন, আনুমানিক অপেক্ষা প্রায় ${toBanglaDigits(item.shifted_eta_minutes)} মিনিট।`;
 }
 
 function formatTokenSummaryEn(item) {
@@ -700,7 +1355,8 @@ function formatTokenSummaryEn(item) {
   if (item.status === 'done') {
     return `Token ${item.token_code} (${item.department}): Completed.`;
   }
-  return `Token ${item.token_code} (${item.department}, ${item.room}): Waiting. ${item.people_ahead} ahead in line, estimated wait ~${item.wait_minutes} min.`;
+  const delaySuffix = item.delay_minutes > 0 ? ` (Doctor delayed +${item.delay_minutes} min, Batch ${item.batch_slot?.time_window || ''})` : ` (Batch ${item.batch_slot?.time_window || ''})`;
+  return `Token ${item.token_code} (${item.department}, ${item.room}): Waiting${delaySuffix}. ${item.people_ahead} ahead in line, estimated wait ~${item.shifted_eta_minutes} min.`;
 }
 
 function buildSmartRuleReply(sessionId, userText) {
@@ -975,20 +1631,47 @@ function readJsonBody(req) {
 }
 
 function serveStaticFile(reqPath, res) {
-  const relPath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
-  const fullPath = path.resolve(__dirname, relPath);
-  if (!fullPath.startsWith(__dirname) || fullPath.startsWith(DATA_DIR)) {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(String(reqPath || '/'));
+  } catch {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Forbidden');
     return;
   }
-  fs.readFile(fullPath, (err, content) => {
+
+  const normalized = decodedPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const segments = normalized.split('/').filter(Boolean);
+  if (segments.some((seg) => seg.startsWith('.'))) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Forbidden');
+    return;
+  }
+
+  let targetPath = null;
+  if (decodedPath === '/' || normalized.toLowerCase() === 'index.html') {
+    targetPath = path.join(__dirname, 'index.html');
+  } else if (normalized.startsWith('docs/') && normalized.length > 'docs/'.length) {
+    const docsRoot = path.resolve(__dirname, 'docs');
+    const resolved = path.resolve(__dirname, normalized);
+    if (resolved.startsWith(docsRoot + path.sep)) {
+      targetPath = resolved;
+    }
+  }
+
+  if (!targetPath) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Forbidden');
+    return;
+  }
+
+  fs.readFile(targetPath, (err, content) => {
     if (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not Found');
       return;
     }
-    const ext = path.extname(fullPath).toLowerCase();
+    const ext = path.extname(targetPath).toLowerCase();
     res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
     res.end(content);
   });
@@ -1024,6 +1707,9 @@ const server = http.createServer(async (req, res) => {
       else if (action === 'login') result = handleLogin(payload);
       else if (action === 'queue') result = handleQueue(payload);
       else if (action.startsWith('doctor_')) result = handleDoctorAction(payload);
+      else if (action === 'patient_snooze') result = handlePatientSnooze(payload);
+      else if (action === 'missed_call_status') result = handleMissedCallStatus(payload);
+      else if (action === 'shift_next_day') result = handleShiftNextDay(payload);
       else if (action === 'dashboard') result = handleDashboard();
       else result = { statusCode: 400, body: { ok: false, error: 'Unknown action: ' + action } };
       return sendJson(res, result.statusCode, result.body);
